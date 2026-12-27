@@ -1,0 +1,334 @@
+'use strict';
+/* Shell: home, setup, turn colours, passing the phone, results, sound, offline status. */
+
+/** Build an element: h('div.card', {onclick}, child, 'text') */
+function h(spec, props, ...kids) {
+  const [tag, ...cls] = spec.split('.');
+  const el = document.createElement(tag || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v; // only ever static markup from this app
+    else if (k === 'style') el.style.cssText = v;
+    else if (k in el && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat().filter((k) => k != null && k !== false));
+  return el;
+}
+
+const svgNS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, ...kids) {
+  const el = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+
+const rand = (n) => Math.floor(Math.random() * n);
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem('baithak.' + key)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem('baithak.' + key, JSON.stringify(value)); } catch { /* private mode */ }
+  },
+};
+
+const Sound = {
+  on: store.get('sound', true),
+  ctx: null,
+  wake() {
+    if (!this.on) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    this.ctx ||= new AC();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    return this.ctx;
+  },
+  tone(freq, dur = 0.1, type = 'sine', vol = 0.15, delay = 0) {
+    const c = this.wake();
+    if (!c) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + dur);
+  },
+  tap() { this.tone(420, 0.06, 'triangle'); },
+  good() { this.tone(620, 0.1, 'triangle'); this.tone(930, 0.16, 'triangle', 0.15, 0.08); },
+  bad() { this.tone(190, 0.2, 'sawtooth', 0.07); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.16, i * 0.11)); },
+  knock(v) { this.tone(900 + Math.random() * 300, 0.04, 'triangle', Math.min(0.25, v)); },
+};
+
+const COLORS = [
+  { key: 'red', hex: '#d32f3f', soft: '#fbdfe1' },
+  { key: 'blue', hex: '#2360cf', soft: '#dce7fb' },
+  { key: 'green', hex: '#0f7f55', soft: '#d5efe4' },
+  { key: 'purple', hex: '#8238bd', soft: '#ecdff7' },
+];
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  help: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 18v.1"/></svg>',
+  soundOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/></svg>',
+};
+
+const App = {
+  games: [],
+  cleanup: [],
+  offlineState: 'checking',
+
+  register(game) { this.games.push(game); },
+
+  get root() { return document.getElementById('app'); },
+
+  boot() {
+    this.names = store.get('names', ['', '', '', '']);
+    this.home();
+    this.setupOffline();
+    // iOS only allows sound after a touch.
+    document.addEventListener('pointerdown', () => Sound.wake(), { passive: true });
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+  },
+
+  color(hex) {
+    document.body.style.backgroundColor = hex;
+    document.querySelector('meta[name=theme-color]').content = hex;
+  },
+
+  show(...nodes) {
+    this.cleanup.splice(0).forEach((fn) => fn());
+    this.root.replaceChildren(...nodes);
+    window.scrollTo(0, 0);
+  },
+
+  playerName(i) { return (this.names[i] || '').trim() || `Player ${i + 1}`; },
+
+  /* ---------- Home ---------- */
+  home() {
+    this.color('#ffb81c');
+    const sound = h('button.icon-btn', {
+      type: 'button',
+      onclick: () => {
+        Sound.on = !Sound.on;
+        store.set('sound', Sound.on);
+        paint();
+        Sound.tap();
+      },
+    });
+    const paint = () => {
+      sound.innerHTML = Sound.on ? ICON.soundOn : ICON.soundOff;
+      sound.setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on');
+    };
+    paint();
+    // Before it is on the Home Screen, the how-to comes first. After that it is a footnote.
+    const installed = this.installed();
+    this.offlineEl = h(installed ? 'div.offline' : 'div.offline.first', { role: 'status' });
+    this.show(h('main.home', null,
+      h('header.home-head', null,
+        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 or 4 friends.')),
+        sound),
+      !installed && this.offlineEl,
+      h('div.tiles', null, this.games.map((g) => h('button.tile', { type: 'button', onclick: () => { Sound.tap(); this.setup(g); } },
+        h('span.tile-art', { html: g.icon }),
+        h('span.tile-name', null, g.name),
+        h('span.tile-count', null, g.counts.join(' or ') + ' players')))),
+      installed && this.offlineEl));
+    this.paintOffline();
+  },
+
+  /* ---------- Setup ---------- */
+  setup(game) {
+    this.color('#ffb81c');
+    const saved = store.get('setup.' + game.id, {});
+    let count = game.counts.includes(saved.count) ? saved.count : game.counts[0];
+    const opts = {};
+    for (const o of game.options || []) {
+      opts[o.key] = o.choices.some((c) => c[0] === saved[o.key]) ? saved[o.key] : o.def;
+    }
+    const namesBox = h('div.names');
+    const paintNames = () => {
+      namesBox.replaceChildren(...Array.from({ length: count }, (_, i) => h('label.name-field', { style: `--c:${COLORS[i].hex}` },
+        h('span.dot', null, String(i + 1)),
+        h('input', {
+          type: 'text', maxLength: 12, value: this.names[i], placeholder: `Player ${i + 1}`,
+          autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterKeyHint: 'done',
+          'aria-label': `Name of player ${i + 1}`,
+          oninput: (e) => { this.names[i] = e.target.value; store.set('names', this.names); },
+          onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+        }))));
+      if (game.teams && count === 4) namesBox.append(h('p.note', null, 'Teams: 1 and 3 against 2 and 4.'));
+    };
+    const segment = (label, choices, get, set) => {
+      const row = h('div.segment', { role: 'group', 'aria-label': label });
+      const paint = () => row.replaceChildren(...choices.map(([v, text]) => h('button', {
+        type: 'button', 'aria-pressed': String(get() === v),
+        onclick: () => { set(v); Sound.tap(); paint(); },
+      }, text)));
+      paint();
+      return h('div.field', null, h('h3', null, label), row);
+    };
+    paintNames();
+    this.show(h('main.setup', null,
+      h('header.bar', null,
+        h('button.icon-btn', { type: 'button', 'aria-label': 'Back to all games', html: ICON.back, onclick: () => this.home() }),
+        h('h2', null, game.name)),
+      h('div.setup-art', { html: game.icon }),
+      h('ol.rules', null, game.rules.map((r) => h('li', null, r))),
+      game.counts.length > 1 && segment('Players', game.counts.map((c) => [c, String(c)]), () => count, (v) => { count = v; paintNames(); }),
+      h('div.field', null, h('h3', null, 'Names'), namesBox),
+      (game.options || []).map((o) => segment(o.label, o.choices, () => opts[o.key], (v) => { opts[o.key] = v; })),
+      h('button.primary', {
+        type: 'button',
+        onclick: () => {
+          store.set('setup.' + game.id, { count, ...opts });
+          Sound.good();
+          this.play(game, { count, opts, wins: Array(count).fill(0), round: 0 });
+        },
+      }, 'Start')));
+  },
+
+  /* ---------- Playing ---------- */
+  play(game, match) {
+    const players = Array.from({ length: match.count }, (_, i) => ({ i, name: this.playerName(i), ...COLORS[i] }));
+    const chips = players.map((p) => h('div.chip', { style: `--c:${p.hex}` },
+      h('span.chip-name', null, p.name), h('span.chip-score', null, '0')));
+    const status = h('p.status', { role: 'status' });
+    const stage = h('div.stage');
+    const screen = h('main.game', null,
+      h('header.bar', null,
+        h('button.icon-btn', { type: 'button', 'aria-label': 'Leave game', html: ICON.back, onclick: () => this.confirmLeave(game) }),
+        h('h2', null, game.name),
+        h('button.icon-btn', { type: 'button', 'aria-label': 'How to play', html: ICON.help, onclick: () => this.showRules(game) })),
+      h('div.chips.n' + players.length, null, chips), status, stage);
+    this.show(screen);
+    window.scrollTo(0, 0);
+
+    const timers = new Set();
+    let alive = true;
+    this.cleanup.push(() => { alive = false; timers.forEach(clearTimeout); this.closeSheet(); });
+
+    const ctx = {
+      players, stage, opts: match.opts, count: match.count, round: match.round, match,
+      get alive() { return alive; },
+      onCleanup: (fn) => this.cleanup.push(fn),
+      later: (fn, ms) => {
+        const t = setTimeout(() => { timers.delete(t); if (alive) fn(); }, ms);
+        timers.add(t);
+      },
+      /** The whole screen takes the colour of whoever's turn it is. */
+      turn: (i) => {
+        this.color(i == null ? '#22265c' : players[i].hex);
+        chips.forEach((c, k) => c.classList.toggle('active', k === i));
+      },
+      status: (text) => { status.textContent = text; },
+      scores: (list) => list.forEach((v, i) => { chips[i].lastChild.textContent = String(v); }),
+      /** Cover the screen until the named player has the phone. */
+      pass: (i, note, then) => {
+        const p = players[i];
+        ctx.turn(i);
+        const cover = h('div.cover', { style: `--c:${p.hex}`, role: 'dialog', 'aria-modal': 'true' },
+          h('p.cover-small', null, 'Pass the phone to'),
+          h('p.cover-name', null, p.name),
+          h('p.cover-note', null, note),
+          h('button.primary', { type: 'button', onclick: () => { cover.remove(); Sound.tap(); then(); } }, `I'm ${p.name}`));
+        stage.replaceChildren();
+        screen.append(cover);
+      },
+      /** End of a round. winners: list of player indexes, empty for a draw. */
+      finish: ({ winners = [], title, note, delay = 900, count = true, next = 'Play again', onNext }) => {
+        if (count) winners.forEach((w) => { match.wins[w]++; });
+        const names = winners.map((w) => players[w].name);
+        const heading = title || (names.length ? `${names.join(' and ')} ${names.length > 1 ? 'win' : 'wins'}!` : "It's a draw");
+        ctx.later(() => {
+          if (winners.length) Sound.win(); else Sound.tone(330, 0.3);
+          ctx.turn(winners.length ? winners[0] : null);
+          this.sheet({
+            heading,
+            body: [note && h('p', null, note),
+              h('div.tally', null, players.map((p) => h('div', { style: `--c:${p.hex}` }, h('b', null, String(match.wins[p.i])), h('span', null, p.name)))),
+              h('p.note', null, 'Rounds won')],
+            actions: [
+              [next, () => { match.round++; (onNext || (() => this.play(game, match)))(); }, true],
+              ['All games', () => this.home()],
+            ],
+          });
+        }, delay);
+      },
+    };
+    ctx.scores(match.wins);
+    game.start(ctx);
+  },
+
+  /* ---------- Sheets ---------- */
+  closeSheet() { this.sheetEl?.remove(); this.sheetEl = null; },
+  sheet({ heading, body = [], actions, dismiss }) {
+    this.closeSheet();
+    const el = h('div.sheet-back', { onclick: (e) => { if (dismiss && e.target === el) this.closeSheet(); } },
+      h('section.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': heading },
+        h('h2', null, heading), body,
+        h('div.sheet-actions', null, actions.map(([label, fn, main]) => h(main ? 'button.primary' : 'button.secondary', {
+          type: 'button', onclick: () => { this.closeSheet(); Sound.tap(); fn(); },
+        }, label)))));
+    this.sheetEl = el;
+    document.body.append(el);
+  },
+  confirmLeave() {
+    this.sheet({
+      heading: 'Leave this game?', dismiss: true,
+      body: [h('p', null, 'The game and its score will be lost.')],
+      actions: [['Keep playing', () => {}, true], ['Leave', () => this.home()]],
+    });
+  },
+  showRules(game) {
+    this.sheet({
+      heading: 'How to play', dismiss: true,
+      body: [h('ol.rules', null, game.rules.map((r) => h('li', null, r)))],
+      actions: [['Got it', () => {}, true]],
+    });
+  },
+
+  /* ---------- Offline ---------- */
+  async setupOffline() {
+    if (!('serviceWorker' in navigator)) { this.offlineState = 'unsupported'; this.paintOffline(); return; }
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      this.offlineState = 'ready';
+      navigator.storage?.persist?.().catch(() => {});
+    } catch {
+      this.offlineState = navigator.serviceWorker.controller ? 'ready' : 'failed';
+    }
+    this.paintOffline();
+  },
+  installed: () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches,
+  paintOffline() {
+    if (!this.offlineEl) return;
+    const text = {
+      checking: 'Saving the games on this phone…',
+      ready: this.installed() ? 'Saved on this phone. You can play without internet.' : 'Play without internet: tap Share, then Add to Home Screen. Open it once from the new icon while you are still online.',
+      failed: 'Not saved yet. Connect to the internet and open the app again.',
+      unsupported: 'This browser cannot save the games. Open this page in Safari.',
+    }[this.offlineState];
+    this.offlineEl.dataset.state = this.offlineState;
+    this.offlineEl.textContent = text;
+  },
+};
