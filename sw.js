@@ -1,8 +1,8 @@
 // Saves the whole app on the phone so it opens with no internet.
 // Change VERSION whenever any file changes, so phones pick up the new copy.
-const VERSION = 'baithak-6';
+const VERSION = 'baithak-7';
 const FILES = [
-  './', 'style.css', 'app.js', 'manifest.webmanifest',
+  './', 'style.css', 'app.js', 'stage3d.js', 'vendor/three.js', 'manifest.webmanifest',
   'games/box.js', 'games/tictactoe.js', 'games/badshah.js', 'games/npat.js',
   'games/carrom.js', 'games/hangman.js', 'games/battleship.js', 'games/number.js',
   'games/bookcricket.js', 'games/wordchain.js', 'games/bowling.js',

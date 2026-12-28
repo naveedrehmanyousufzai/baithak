@@ -209,7 +209,11 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 @media (max-height: 700px) { .chain-letter { font-size: 60px; } }
 
 /* Bowling */
-.lane { width: 100%; height: min(58vh, 520px); border-radius: 18px; display: block; touch-action: none; }
+.view3d { position: relative; width: 100%; border-radius: 18px; overflow: hidden; touch-action: none; background: #0b0b14; }
+.view3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.view3d::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 45%, transparent 55%, rgb(4 3 14 / .5)); }
+.lane { height: min(60vh, 560px); }
+.dartroom { height: min(60vh, 520px); }
 .frames { display: grid; gap: 3px; width: 100%; }
 .frames div { background: rgb(0 0 0 / .2); color: #fff; border-radius: 8px; text-align: center; padding: 3px 0; min-width: 0; }
 .frames .now { background: #fff; color: var(--ink); }
