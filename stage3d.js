@@ -264,6 +264,23 @@ const Stage3D = {
     for (let q = 0; q < 4; q++) { const m = new T.Mesh(rail, mat); m.rotation.y = q * Math.PI / 2; m.castShadow = m.receiveShadow = true; group.add(m); }
     return group;
   },
+  /**
+   * The NR Ventures logo as a flat sign facing +z, `width` wide. With a plate it is a printed board,
+   * without one only the shapes show, as if painted on whatever is behind.
+   */
+  // The orange is a little deeper than on the pages, because the lights wash it out.
+  brand(width, { shape = 'horizontal', ink = '#ffffff', fire = '#f53d06', plate = null, glow = 0 } = {}) {
+    const T = this.T, pad = plate ? 1.16 : 1.02, ratio = plate ? Brand.ratio(shape) / 1.55 : Brand.ratio(shape), W = 1024, H = Math.round(W / ratio);
+    const map = this.texture(this.canvas(W, H, (g) => {
+      g.clearRect(0, 0, W, H);
+      if (plate) { g.fillStyle = plate; g.fillRect(0, 0, W, H); g.fillStyle = fire; g.fillRect(0, H - H * 0.05, W, H * 0.05); }
+      Brand.draw(g, W / 2, H / 2, W / pad, { shape, ink, fire });
+    }));
+    const look = { map, transparent: !plate, depthWrite: !!plate, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+    const mesh = new T.Mesh(new T.PlaneGeometry(width, width / ratio), glow ? new T.MeshBasicMaterial({ ...look, color: new T.Color(glow, glow, glow) }) : new T.MeshStandardMaterial({ ...look, roughness: 0.6 }));
+    mesh.receiveShadow = true; mesh.tall = width / ratio;
+    return mesh;
+  },
   /** Woven table cloth. */
   cloth(rgb, repeat) {
     const T = this.T;

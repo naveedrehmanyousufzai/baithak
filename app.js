@@ -193,7 +193,7 @@ const App = {
     this.offlineEl = h(installed ? 'div.offline' : 'div.offline.first', { role: 'status' });
     this.show(h('main.home', null,
       h('header.home-head', null,
-        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 to 4 friends.')),
+        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 to 4 friends.'), Brand.line()),
         sound),
       !installed && this.offlineEl,
       GROUPS.map(([title, ids]) => h('section', null, h('h2', null, title),
@@ -201,7 +201,8 @@ const App = {
           h('span.tile-art', { html: g.icon }),
           h('span.tile-name', null, g.name),
           h('span.tile-count', null, (g.counts.length > 2 ? '2 to 4' : g.counts.join(' or ')) + ' players')))))),
-      installed && this.offlineEl));
+      installed && this.offlineEl,
+      Brand.line(true)));
     this.paintOffline();
   },
 
@@ -256,7 +257,8 @@ const App = {
           Sound.good();
           this.play(game, { count, opts, wins: Array(count).fill(0), round: 0 });
         },
-      }, 'Start')));
+      }, 'Start'),
+      Brand.line()));
   },
 
   /* ---------- Playing ---------- */
@@ -271,7 +273,8 @@ const App = {
         h('button.icon-btn', { type: 'button', 'aria-label': 'Leave game', html: ICON.back, onclick: () => this.confirmLeave(game) }),
         h('h2', null, game.name),
         h('button.icon-btn', { type: 'button', 'aria-label': 'How to play', html: ICON.help, onclick: () => this.showRules(game) })),
-      h('div.chips.n' + players.length, null, chips), status, stage);
+      h('div.chips.n' + players.length, null, chips), status, stage,
+      h('div.brand', null, h('span', null, 'Presented by'), Brand.svg('horizontal', '#ffffff'))); // the 3D games carry the logo in the scene instead
     this.show(screen);
     window.scrollTo(0, 0);
 
@@ -319,6 +322,7 @@ const App = {
             body: [note && h('p', null, note),
               h('div.tally', null, players.map((p) => h('div', { style: `--c:${p.hex}` }, h('b', null, String(match.wins[p.i])), h('span', null, p.name)))),
               h('p.note', null, 'Rounds won')],
+            foot: Brand.line(),
             actions: [
               [next, () => { match.round++; (onNext || (() => this.play(game, match)))(); }, true],
               ['All games', () => this.home()],
@@ -333,14 +337,14 @@ const App = {
 
   /* ---------- Sheets ---------- */
   closeSheet() { this.sheetEl?.remove(); this.sheetEl = null; },
-  sheet({ heading, body = [], actions, dismiss }) {
+  sheet({ heading, body = [], actions, dismiss, foot }) {
     this.closeSheet();
     const el = h('div.sheet-back', { onclick: (e) => { if (dismiss && e.target === el) this.closeSheet(); } },
       h('section.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': heading },
         h('h2', null, heading), body,
         h('div.sheet-actions', null, actions.map(([label, fn, main]) => h(main ? 'button.primary' : 'button.secondary', {
           type: 'button', onclick: () => { this.closeSheet(); Sound.tap(); fn(); },
-        }, label)))));
+        }, label))), foot));
     this.sheetEl = el;
     document.body.append(el);
   },

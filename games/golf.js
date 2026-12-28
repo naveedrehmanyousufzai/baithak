@@ -103,6 +103,10 @@ function buildGolf(T) {
   const brass = new T.MeshStandardMaterial({ color: '#ffc764', metalness: 1, roughness: 0.34, envMapIntensity: 1.7 });
   for (const x of [-1, 1]) for (const z of [-1, 1]) add(new T.CylinderGeometry(0.105, 0.115, 0.23, 24), brass, x * 1.88, 0.06, z * 2.28);
 
+  /* The sponsor's board behind the green */
+  { const ad = S.brand(1.9, { plate: '#121318' }); ad.position.set(-0.55, 0.3, -2.62); ad.rotation.x = -0.6; ad.castShadow = true; scene.add(ad);
+    for (const s of [-0.75, 0.75]) add(new T.BoxGeometry(0.06, 0.5, 0.05), timber, s - 0.55, 0.12, -2.68); }
+
   /* Long grass, stones and bushes outside */
   const free = () => { let x, z; do { x = area[0] + 1 + Math.random() * 10; z = area[1] + 2 + Math.random() * 10.6; } while (Math.abs(x) < 2.02 && Math.abs(z) < 2.42); return [x, z]; };
   scene.add(S.blades(4200, () => { const [x, z] = free(); return [x, height(x, z) - 0.01, z, 0.08 + Math.random() * 0.13]; }, 0.011));
@@ -121,7 +125,7 @@ function buildGolf(T) {
   add(new T.CircleGeometry(CR, 30).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#23241f', roughness: 0.9 }), 0, -0.24, 0, cup).castShadow = false;
   add(new T.CylinderGeometry(0.011, 0.011, 1.15, 10), new T.MeshStandardMaterial({ color: '#f7f7f4', roughness: 0.3 }), 0, 0.34, 0, cup);
   add(new T.SphereGeometry(0.022, 14, 10), brass, 0, 0.92, 0, cup);
-  const cloth = add(new T.PlaneGeometry(0.42, 0.26, 14, 5).translate(0.21, 0, 0), new T.MeshStandardMaterial({ color: '#d32f3f', roughness: 0.7, side: T.DoubleSide }), 0, 0.76, 0, cup);
+  const cloth = add(new T.PlaneGeometry(0.42, 0.26, 14, 5).translate(0.21, 0, 0), new T.MeshStandardMaterial({ map: S.texture(S.canvas(336, 208, (g) => { g.fillStyle = '#d32f3f'; g.fillRect(0, 0, 336, 208); Brand.draw(g, 168, 104, 170, { shape: 'mark', fire: '#ffffff' }); })), roughness: 0.7, side: T.DoubleSide }), 0, 0.76, 0, cup);
   scene.add(cup);
   const wave = (t) => { const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 13 - t * 6) * 0.05 * x / 0.42); } p.needsUpdate = true; cloth.geometry.computeVertexNormals(); };
 

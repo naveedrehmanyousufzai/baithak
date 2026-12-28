@@ -94,6 +94,10 @@
     const pick = new T.Mesh(new T.RingGeometry(0.3, 0.42, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd23e', toneMapped: false, transparent: true, depthWrite: false }));
     pick.scale.setScalar(1.28); pick.position.y = 0.03; pick.renderOrder = 3; pick.visible = false; scene.add(pick);
 
+    /* The sponsor's board on a raft beyond the grid */
+    { const ad = S.brand(4.4, { plate: '#121318' }); ad.position.set(0, 0.42, -HALF - 1.5); ad.rotation.x = -0.75; ad.castShadow = true; scene.add(ad);
+      add(new T.BoxGeometry(4.6, 0.14, 0.9), S.wood([150, 104, 64], { gloss: 0.7, coat: 0 }), 0, 0.05, -HALF - 1.55); }
+
     /* Ships: a shaped hull, deck planks, bridge, funnels and guns */
     const paint = S.canvas(256, 128, (g) => {
       g.drawImage(S.pixels(256, 128, (x, y) => { const n = Noise.fbm(x / 16, y / 26, 16, 5, 4), rust = Math.max(0, Noise.fbm(x / 5, y / 34 + 5, 51, 4, 3) - 0.62) * 1.6, v = 0.82 + n * 0.32; return [140 * v + rust * 60, 150 * v - rust * 30, 160 * v - rust * 70]; }), 0, 0);

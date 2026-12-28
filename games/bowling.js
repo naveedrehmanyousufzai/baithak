@@ -143,7 +143,8 @@ function buildAlley(T) {
   const signGeo = new T.PlaneGeometry(1.7, 0.44);
   for (const x of [-1.79, 0, 1.79]) {
     add(new T.BoxGeometry(1.76, 0.5, 0.12), kick, x, 0.93, -5.93);
-    add(signGeo, signMat, x, 0.93, -5.86);
+    if (x) add(signGeo, signMat, x, 0.93, -5.86);
+    else { const ad = S.brand(1.7, { plate: '#121318', glow: 1.1 }); ad.scale.y = 0.44 / ad.tall; ad.position.set(x, 0.93, -5.86); scene.add(ad); } // the sponsor
     add(new T.BoxGeometry(1.6, 0.03, 0.05), glow('#ffe2b0', 7), x, 0.665, -6.0);
   }
 

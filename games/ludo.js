@@ -137,6 +137,7 @@ function buildLudo(T) {
   top.castShadow = false;
   scene.add(S.frame(S.wood([112, 46, 30], { gloss: 0.35, coat: 1 }), H, 0.7, 0.42, 0.14, 0.4));
   add(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), S.cloth([44, 66, 60], 9), 0, -0.4, 0).castShadow = false;
+  { const ad = S.brand(9.5); ad.position.set(0, -0.38, -10.6); ad.rotation.x = -Math.PI / 2; scene.add(ad); } // the sponsor
 
   /* Pieces: turned wood under coloured lacquer, with a gold band */
   const lathe = (pts) => new T.LatheGeometry(new T.CatmullRomCurve3(pts.map(([r, y]) => new T.Vector3(r, y, 0)), false, 'catmullrom', 0.25).getPoints(26).map((p) => new T.Vector2(Math.max(0, p.x), p.y)), 30);
@@ -211,8 +212,8 @@ App.register({
   icon: '<svg viewBox="0 0 76 76"><rect x="3" y="3" width="70" height="70" rx="8" fill="#fff" stroke="#22265c" stroke-width="4"/><path d="M5 5h26v26H5z" fill="#2360cf"/><path d="M45 5h26v26H45z" fill="#0f7f55"/><path d="M5 45h26v26H5z" fill="#d32f3f"/><path d="M45 45h26v26H45z" fill="#8238bd"/><g fill="#fff"><circle cx="18" cy="18" r="8"/><circle cx="58" cy="18" r="8"/><circle cx="18" cy="58" r="8"/><circle cx="58" cy="58" r="8"/></g><path d="M31 31h14v14H31zM31 31l14 14M45 31L31 45" fill="none" stroke="#22265c" stroke-width="3"/></svg>',
   rules: [
     'Tap to roll the dice. Then tap the piece you want to move.',
-    'A 6 brings a piece out of its yard. After a 6 you roll again first, and then move with all your numbers.',
-    'Three sixes in a row and you lose your turn, with all its numbers. With two dice, that means a 6 in three rolls in a row.',
+    'A 6 brings a piece out of its yard. After a 6 you roll again first, and then move with all your numbers. With two dice, you roll again only when both show 6.',
+    'Three sixes in a row and you lose your turn, with all its numbers. With two dice, that means three double sixes.',
     'Land on another player\'s piece to send it back to its yard, and roll again.',
     'Your way home stays locked until you have sent back at least one piece. Until then, your pieces go around the board again.',
     'Pieces on a star are safe. Two pieces of one colour on the same square are safe too.',
@@ -382,11 +383,12 @@ function playLudo(ctx, T, view) {
   }
   function rolled() {
     who = L.plays(st, turn);
-    const six = table.some((d) => d.on >= 0 && d.n === 6);
-    dry[turn] = !six && st.at[who].every((a) => a === -1 || a === L.HOME) ? dry[turn] + 1 : 0;
+    const now = table.filter((d) => d.on >= 0).map((d) => d.n), any = now.includes(6);
+    const six = now.every((n) => n === 6); // with two dice, both must show a six to roll again
+    dry[turn] = !any && st.at[who].every((a) => a === -1 || a === L.HOME) ? dry[turn] + 1 : 0;
     // After a six the next roll comes first. The moves wait for it.
-    if (six && throws < 3) return ready('Six! Roll again');
-    if (six) { ctx.status('Three sixes in a row! You lose your turn'); return ctx.later(nextTurn, 1100); }
+    if (six && throws < 3) return ready(DICE > 1 ? 'Double six! Roll again' : 'Six! Roll again');
+    if (six) { ctx.status(DICE > 1 ? 'Three double sixes! You lose your turn' : 'Three sixes in a row! You lose your turn'); return ctx.later(nextTurn, 1100); }
     use();
   }
   /** Move with the numbers that are left. */

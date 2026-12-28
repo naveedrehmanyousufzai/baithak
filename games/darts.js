@@ -100,6 +100,7 @@ function buildDarts(T) {
     normalMap: S.texture(S.bumps(512, 256, oak, 3), false), roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.25,
   }), 0, -1.98, 0.02);
   shelf.castShadow = shelf.receiveShadow = true;
+  { const ad = S.brand(0.78); ad.position.set(0, -1.98, 0.273); scene.add(ad); } // the sponsor
 
   /* Darts: knurled tungsten, steel tip, dark stem, flights in the player's colour */
   const knurl = S.texture(S.bumps(128, 128, (x, y) => Math.max(Math.abs(Math.sin((x + y) / 128 * Math.PI * 12)), Math.abs(Math.sin((x - y) / 128 * Math.PI * 12))), 2.2), false, [2, 3]);

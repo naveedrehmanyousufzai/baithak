@@ -6,7 +6,7 @@ p.setDefaultTimeout(5000);
 const shot=async n=>{await p.waitForTimeout(350);await p.screenshot({path:`/home/user/shots/${T}-${n}.png`});
  const o=await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight]);if(o[0]>0||(o[1]>0&&!/home|setup|check/.test(n)))console.log('OVERFLOW',T,n,o)};
 const btn=n=>p.getByRole('button',{name:n,exact:false}).first();
-const step=async(n,f)=>{if(process.argv[3]&&!process.argv[3].split(',').includes(n))return;try{await f();console.log('ok',T,n)}catch(e){console.log('FAIL',T,n,e.message.slice(0,500));await p.screenshot({path:`/home/user/shots/${T}-FAIL-${n}.png`})}};
+const step=async(n,f)=>{if(process.argv[3]&&!process.argv[3].split(',').includes(n))return;try{await f();console.log('ok',T,n)}catch(e){console.log('FAIL',T,n,e.message.slice(0,500),JSON.stringify(e.actual));await p.screenshot({path:`/home/user/shots/${T}-FAIL-${n}.png`})}};
 const open=async(name,opts=[])=>{await p.goto('http://localhost:8123/games-app/');await p.evaluate(()=>{const o=App.play.bind(App);App.play=(g,m)=>{window.M=m;return o(g,m)}});
  await p.locator('.tile',{hasText:name}).tap();for(const [l,v] of opts)await p.getByRole('group',{name:l}).getByRole('button',{name:v,exact:true}).tap();};
 const start=()=>p.getByRole('button',{name:'Start',exact:true}).tap();
@@ -82,15 +82,16 @@ await step('ludosix',async()=>{
  // A six waits for the next roll. Then the numbers can be used in any order.
  for(const dice of [1,2]){await play3d('Ludo',[['Players','2'],['Dice',dice+' dice'],['Pieces for each player','2, shorter']]);const c=await p.locator('.view3d').boundingBox();
  const roll=async n=>{await p.waitForFunction(()=>M.debug?.mode==='roll',null,{timeout:20000});await p.evaluate(n=>{M.debug.next=n},n);await p.mouse.click(c.x+c.width/2,c.y+c.height*.9);await p.waitForFunction(()=>M.debug.mode!=='roll');await p.waitForFunction(()=>M.debug.mode!=='wait',null,{timeout:20000})};
- await p.waitForFunction(()=>M.debug?.mode==='roll');await p.evaluate(()=>{const d=M.debug;d.st.at[0][0]=2;d.refresh()});await roll(dice===1?6:[6,3]);
- assert.deepEqual(await p.evaluate(()=>[M.debug.mode,M.debug.turn,M.debug.st.at[0]]),['roll',0,[2,-1]]);assert.match(await p.locator('.status').innerText(),/Six! Roll again/);
+ await p.waitForFunction(()=>M.debug?.mode==='roll');await p.evaluate(()=>{const d=M.debug;d.st.at[0][0]=2;d.refresh()});await roll(dice===1?6:[6,6]);
+ assert.deepEqual(await p.evaluate(()=>[M.debug.mode,M.debug.turn,M.debug.st.at[0]]),['roll',0,[2,-1]]);assert.match(await p.locator('.status').innerText(),/six! Roll again/i);
  await roll(dice===1?4:[4,1]);assert.equal(await p.evaluate(()=>M.debug.mode),'pick');assert.match(await p.locator('.status').innerText(),/Moving 6/);await shot('ludosix'+dice);
  await p.mouse.click(...await p.evaluate(()=>M.debug.die(4)));assert.match(await p.locator('.status').innerText(),/Moving 4/);await p.mouse.click(...await p.evaluate(()=>M.debug.screen(0,0)));
  await p.waitForFunction(()=>M.debug.st.at[0][0]===6);await p.waitForFunction(()=>M.debug.mode==='pick',null,{timeout:20000});await p.mouse.click(...await p.evaluate(()=>M.debug.screen(0,1)));await p.waitForFunction(()=>M.debug.st.at[0][1]===0,null,{timeout:9000});
- if(dice===1)await p.waitForFunction(()=>M.debug.turn===1&&M.debug.mode==='roll',null,{timeout:20000});else assert.deepEqual(await p.evaluate(()=>M.debug.dice),[3,1])}});
+ if(dice===1)await p.waitForFunction(()=>M.debug.turn===1&&M.debug.mode==='roll',null,{timeout:20000});else assert.deepEqual(await p.evaluate(()=>M.debug.dice),[6,1]);
+ if(dice===2){await play3d('Ludo',[['Players','2'],['Dice','2 dice']]);await roll([6,3]);await p.waitForFunction(()=>M.debug.turn===1&&M.debug.st.at[0].includes(3),null,{timeout:20000})}}});
 await step('ludothree',async()=>{
- for(const dice of [1,2]){await play3d('Ludo',[['Players','2'],['Dice',dice+' dice']]);const c=await p.locator('.view3d').boundingBox();
- for(let i=0;i<3;i++){await p.waitForFunction(()=>M.debug?.mode==='roll',null,{timeout:20000});assert.equal(await p.evaluate(()=>M.debug.turn),0);await p.evaluate(n=>{M.debug.next=n},dice===1?6:[6,2]);await p.mouse.click(c.x+c.width/2,c.y+c.height*.9);await p.waitForFunction(()=>M.debug.mode!=='roll')}
+ for(const dice of [1,2]){await play3d('Ludo',[['Players','2'],['Dice',dice+' dice'],['Pieces for each player','4']]);const c=await p.locator('.view3d').boundingBox();
+ for(let i=0;i<3;i++){await p.waitForFunction(()=>M.debug?.mode==='roll',null,{timeout:20000});assert.equal(await p.evaluate(()=>M.debug.turn),0);await p.evaluate(n=>{M.debug.next=n},dice===1?6:[6,6]);await p.mouse.click(c.x+c.width/2,c.y+c.height*.9);await p.waitForFunction(()=>M.debug.mode!=='roll')}
  await p.waitForFunction(()=>M.debug.mode==='roll',null,{timeout:20000});assert.deepEqual(await p.evaluate(()=>[M.debug.turn,M.debug.st.at[0]]),[1,[-1,-1,-1,-1]])}});
 // Whole games from the first roll to the last, with real dice. Slow, so only when asked for by name.
 if((process.argv[3]||'').includes('ludofull'))for(const [n,opts] of [['2',[]],['4',[['Play as','Teams of 2'],['Dice','2 dice']]]])await step('ludofull'+n,async()=>{

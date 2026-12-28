@@ -184,6 +184,7 @@ function buildCarrom(T) {
 
   /* The table under it: dark cloth */
   const under = add(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), S.cloth([38, 62, 70], 9), 0, -0.3, 0, scene); under.castShadow = false;
+  { const ad = S.brand(4.6); ad.position.set(0, -0.29, -L - 1.15); ad.rotation.x = -Math.PI / 2; scene.add(ad); } // the sponsor
 
   /* Coins and striker, turned on a lathe */
   const lathe = (r, h, grooves) => {

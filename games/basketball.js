@@ -64,6 +64,7 @@ function buildHoop(T) {
   for (const s of [-1, 1]) { const w = add(new T.PlaneGeometry(12, 8), wallMat, s * 5.5, 4, Z0 + 5); w.rotation.y = -s * Math.PI / 2; w.castShadow = false; }
   const pad = new T.MeshStandardMaterial({ color: '#1c3a8c', roughness: 0.6 });
   for (let i = -3; i <= 3; i++) add(new T.BoxGeometry(1.36, 1.8, 0.14), pad, i * 1.4, 0.95, Z0 + 0.08);
+  { const ad = S.brand(2.7); ad.position.set(0, 1.45, Z0 + 0.155); scene.add(ad); } // the sponsor
   const banner = S.canvas(1024, 192, (g, w, hh) => { const c = g.createLinearGradient(0, 0, w, 0); c.addColorStop(0, '#152a6b'); c.addColorStop(1, '#8c1d3a'); g.fillStyle = c; g.fillRect(0, 0, w, hh); g.fillStyle = '#ffd35c'; g.font = '900 130px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BAITHAK', w / 2, hh / 2 + 8); });
   add(new T.PlaneGeometry(4.2, 0.79), new T.MeshStandardMaterial({ map: S.texture(banner), roughness: 0.8 }), 0, 5.25, Z0 + 0.05).castShadow = false;
   for (const x of [-3.6, 3.6]) { add(new T.PlaneGeometry(1.7, 1.5), glow('#cfe0ff', 1.5), x, 5.2, Z0 + 0.03).castShadow = false; for (const d of [-0.42, 0, 0.42]) add(new T.BoxGeometry(0.05, 1.5, 0.05), pad, x + d, 5.2, Z0 + 0.06); }

@@ -76,6 +76,10 @@ function buildArchery(T) {
   for (const [x, z, a, b] of [[-0.42, -0.1, 0.17, 0], [0.42, -0.1, -0.17, 0], [0, -0.52, 0, -0.32]]) { const leg = add(new T.BoxGeometry(2.5, 0.075, 0.06).rotateZ(Math.PI / 2), wood, x * 1.18, 0.98, -A.FAR + z - 0.12); leg.rotation.set(b, 0, a); }
   add(new T.BoxGeometry(1.36, 0.08, 0.06), wood, 0, 0.62, -A.FAR - 0.09);
 
+  /* The sponsor's board beside the target */
+  { const ad = S.brand(2.1, { plate: '#121318' }), x = -1.88, z = -A.FAR + 1.2, y = hill(x, z); ad.position.set(x, y + 0.72, z); ad.rotation.y = 0.12; ad.castShadow = true; scene.add(ad);
+    for (const s of [-0.85, 0.85]) add(new T.BoxGeometry(0.07, 1.05, 0.05), wood, x + s, y + 0.45, z - 0.05 - s * 0.12); }
+
   /* Rope posts beside the lane, and the wind sock */
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(0.035, 0.04, 0.8, 12), wood, s * 2.35, 0.36 + hill(s * 2.35, -3.5 - i * 3.6), -3.5 - i * 3.6);
   add(new T.CylinderGeometry(0.03, 0.035, 3.3, 14), new T.MeshStandardMaterial({ color: '#eef0f2', roughness: 0.35 }), 1.75, 1.6, -A.FAR + 1.6);
