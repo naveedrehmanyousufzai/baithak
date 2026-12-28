@@ -212,7 +212,7 @@ App.register({
   rules: [
     'Tap to roll the dice. Then tap the piece you want to move.',
     'A 6 brings a piece out of its yard. After a 6 you roll again first, and then move with all your numbers.',
-    'With one dice, three sixes in a row end your turn. With two, you can roll up to three times.',
+    'Three sixes in a row and you lose your turn, with all its numbers. With two dice, that means a 6 in three rolls in a row.',
     'Land on another player\'s piece to send it back to its yard, and roll again.',
     'Your way home stays locked until you have sent back at least one piece. Until then, your pieces go around the board again.',
     'Pieces on a star are safe. Two pieces of one colour on the same square are safe too.',
@@ -386,7 +386,7 @@ function playLudo(ctx, T, view) {
     dry[turn] = !six && st.at[who].every((a) => a === -1 || a === L.HOME) ? dry[turn] + 1 : 0;
     // After a six the next roll comes first. The moves wait for it.
     if (six && throws < 3) return ready('Six! Roll again');
-    if (six && DICE === 1) { ctx.status('Three sixes! Turn over'); return ctx.later(nextTurn, 1100); }
+    if (six) { ctx.status('Three sixes in a row! You lose your turn'); return ctx.later(nextTurn, 1100); }
     use();
   }
   /** Move with the numbers that are left. */

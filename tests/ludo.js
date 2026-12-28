@@ -22,7 +22,7 @@ for(const [n,o] of [[2,{}],[3,{}],[4,{}],[4,{teams:true}],[2,{pieces:2}],[4,{tea
  const D=o.dice||1;let wait=0,worst=0;
  for(let g=0;g<G;g++){const st=L.create(n,o),dry=Array(n).fill(0);let p=g%n,k=0,over=false;while(!over){assert(++k<20000);
   let nums=[],six=true,lost=false;for(let i=0;i<3&&six;i++){const w=L.plays(st,p),x=L.throwDice(st,w,D,dry[p],i>0);throws++;assert(x.length===D&&x.every(v=>v>=1&&v<=6));six=x.includes(6);nums.push(...x);
-   dry[p]=!six&&st.at[w].every(a=>a===-1||a===56)?dry[p]+1:0;worst=Math.max(worst,dry[p]);if(i===2&&six&&D===1)lost=true}
+   dry[p]=!six&&st.at[w].every(a=>a===-1||a===56)?dry[p]+1:0;worst=Math.max(worst,dry[p]);if(i===2&&six)lost=true}
   let extra=false;while(!lost){const w=L.plays(st,p),m=L.options(st,w,nums);if(!m.length)break;const [v,i]=m[Math.floor(Math.random()*m.length)];nums.splice(nums.indexOf(v),1);const x=L.move(st,w,i,v);catches+=x.caught.length;extra=extra||x.extra;assert(st.at.flat().every(a=>a>=-2&&a<=56));const win=L.winners(st,w);if(win){assert(L.open(st,win[0]));win.forEach(q=>wins[q]++);over=true;break}}
   if(!extra)p=(p+1)%n}}
  assert(worst<=2,'a six must come by the third try');
