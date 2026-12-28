@@ -252,3 +252,14 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 /* Setup rows with many choices */
 .segment { flex-wrap: wrap; }
 .segment button { min-width: 72px; }
+
+/* Draw and guess */
+.fold.short { aspect-ratio: 3 / 2; }
+.paper { max-width: calc((100vh - 370px) * 360 / 440); }
+.tools { display: flex; gap: 4px; align-items: center; justify-content: center; width: 100%; }
+.ink { width: 36px; height: 44px; display: grid; place-items: center; padding: 0; }
+.ink::before { content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 3px solid #fff; }
+.ink[aria-pressed=true]::before { width: 34px; height: 34px; border-width: 5px; }
+.tool { background: #fff; border-radius: 14px; min-height: 40px; padding: 0 10px; font-weight: 700; font-size: 15px; }
+.guessers { display: flex; gap: 8px; width: 100%; }
+.guessers button { flex: 1; min-width: 0; min-height: 54px; border: 3px solid #fff; border-radius: 18px; background: var(--c); color: #fff; font-weight: 800; font-size: 16px; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
