@@ -416,6 +416,8 @@ const App = {
   /* ---------- Offline ---------- */
   async setupOffline() {
     if (!('serviceWorker' in navigator)) { this.offlineState = 'unsupported'; this.paintOffline(); return; }
+    // A new version arrived while the home page is showing: open it at once, so nobody sees the old one.
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (this.offlineEl?.isConnected) location.reload(); }, { once: true });
     try {
       await navigator.serviceWorker.register('sw.js');
       await navigator.serviceWorker.ready;
