@@ -1,0 +1,8 @@
+// Every word must sit inside the space between the two buttons, upright and turned.
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');const assert=require('assert');
+(async()=>{const b=await chromium.launch();for(const [w,hh] of [[390,844],[375,667],[844,390],[320,568],[568,320]]){const p=await b.newPage({viewport:{width:w,height:hh}});await p.goto('http://localhost:8123/games-app/');
+await p.evaluate(()=>{const st=setTimeout;window.setTimeout=(f,ms)=>st(f,ms/20);App.play(App.games.find(g=>g.id==='forehead'),{count:2,opts:{deck:'Mixed',time:90,rounds:1},wins:[0,0],round:0})});
+await p.getByRole('button',{name:'Start',exact:true}).click();await p.locator('.side-got').waitFor();
+const bad=await p.evaluate(()=>{const now=Date.now.bind(Date);let add=0;Date.now=()=>now()+add;const out=[],seen=new Set();for(let i=0;i<150;i++){const t=document.querySelector('.side-word'),r=document.createRange();r.selectNodeContents(t);const a=r.getBoundingClientRect(),m=document.querySelector('.side-mid').getBoundingClientRect();seen.add(t.textContent);if(a.left<m.left-1||a.right>m.right+1||a.top<m.top-1||a.bottom>m.bottom+1||a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)out.push(t.textContent);add+=500;document.querySelector('.side-skip').click()}return [out,seen.size]});
+console.log(w+'x'+hh,'words',bad[1],'outside',bad[0]);assert(!bad[0].length&&bad[1]>120);
+await p.evaluate(()=>{const t=document.querySelector('.side-word');t.textContent='Eating something spicy';});await p.setViewportSize({width:w,height:hh-1});await p.waitForTimeout(150);await p.screenshot({path:`/home/user/shots/fh-${w}.png`});await p.close()}await b.close()})().catch(e=>{console.log(e);process.exit(1)});

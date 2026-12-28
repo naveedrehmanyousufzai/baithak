@@ -233,15 +233,16 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 .pick { background: #fff; border-radius: 18px; min-height: 52px; font-size: 19px; font-weight: 800; width: 100%; }
 .stage > .track { margin: 0; }
 
-/* Forehead guess: laid out for a phone held sideways */
-.side { position: fixed; inset: 0; z-index: 6; background: var(--c); color: #fff; display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
-.side-mid { flex: 1; position: relative; display: grid; place-items: center; min-height: 0; }
-.side-word { writing-mode: vertical-rl; font-size: min(17vw, 9vh); font-weight: 800; line-height: 1.1; text-align: center; margin: auto; max-height: 100%; }
-.side-clock { writing-mode: vertical-rl; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; font-weight: 800; }
-.side button { flex: none; height: 19%; display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #fff; }
-.side button span { writing-mode: vertical-rl; }
+/* Forehead guess: the inner box is turned by script, so all text here is normal text */
+.side { position: fixed; inset: 0; z-index: 6; background: var(--c); color: #fff; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.side-box { position: relative; width: 100%; height: 100%; }
+.side-in { position: absolute; top: 0; left: 0; transform-origin: 0 0; display: flex; gap: 12px; }
+.side-mid { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+.side-word { width: 100%; font-weight: 800; line-height: 1.1; text-align: center; text-wrap: balance; }
+.side-clock { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 800; }
+.side button { flex: none; width: 19%; border-radius: 24px; font-size: 24px; font-weight: 800; color: #fff; padding: 0; }
 .side-skip { background: rgb(0 0 0 / .35); }
-.side-got { background: #0f7f55; border-top: 4px solid #fff !important; }
+.side-got { background: #0f7f55; box-shadow: inset 0 0 0 4px #fff; }
 .word-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .word-list span { background: #eceef7; border-radius: 12px; padding: 5px 10px; font-weight: 700; font-size: 15px; text-decoration: line-through; }
 .word-list .yes { background: #d5efe4; text-decoration: none; }

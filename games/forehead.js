@@ -47,10 +47,31 @@
           h('button.primary', { type: 'button', onclick: () => countdown(p) }, 'Start')].filter(Boolean));
         window.scrollTo(0, 0);
       }
+      /** A full screen that always reads along the long side of the phone. If the phone has
+          turned the page itself, nothing is rotated. The word shrinks until it fits. */
+      function sideways(p, word, parts) {
+        const inner = h('div.side-in', null, parts);
+        const box = h('div.side-box', null, inner);
+        const screen = h('div.side', { style: `--c:${p.hex}` }, box);
+        ctx.stage.append(screen);
+        const fit = () => {
+          const W = box.clientWidth, H = box.clientHeight, tall = H > W;
+          inner.style.width = `${tall ? H : W}px`;
+          inner.style.height = `${tall ? W : H}px`;
+          inner.style.transform = tall ? `translateX(${W}px) rotate(90deg)` : 'none';
+          const room = word.parentElement;
+          let size = Math.min(110, Math.floor(inner.offsetHeight * 0.4));
+          do { word.style.fontSize = `${size}px`; size -= 3; } while (size > 18 && (word.scrollWidth > room.clientWidth || word.offsetHeight > room.clientHeight - 80));
+        };
+        const ro = new ResizeObserver(fit);
+        ro.observe(box);
+        ctx.onCleanup(() => ro.disconnect());
+        fit();
+        return { screen, fit };
+      }
       function countdown(p) {
         const word = h('p.side-word', null, '3');
-        const screen = h('div.side', { style: `--c:${p.hex}` }, word);
-        ctx.stage.append(screen);
+        const { screen } = sideways(p, word, [h('div.side-mid', null, word)]);
         Sound.tap();
         ctx.later(() => { word.textContent = '2'; Sound.tap(); }, 1000);
         ctx.later(() => { word.textContent = '1'; Sound.tap(); }, 2000);
@@ -67,12 +88,12 @@
           if (ok) Sound.good(); else Sound.tone(260, 0.12);
           word = draw();
           text.textContent = word;
+          fit();
         };
-        const screen = h('div.side', { style: `--c:${p.hex}` },
-          h('button.side-skip', { type: 'button', onclick: () => mark(false) }, h('span', null, 'Skip')),
-          h('div.side-mid', null, text, clock),
-          h('button.side-got', { type: 'button', onclick: () => mark(true) }, h('span', null, 'Got it')));
-        ctx.stage.append(screen);
+        const { screen, fit } = sideways(p, text, [
+          h('button.side-skip', { type: 'button', onclick: () => mark(false) }, 'Skip'),
+          h('div.side-mid', null, clock, text),
+          h('button.side-got', { type: 'button', onclick: () => mark(true) }, 'Got it')]);
         const end = Date.now() + ctx.opts.time * 1000;
         let last = null;
         const paint = () => {
