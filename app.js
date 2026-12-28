@@ -91,6 +91,54 @@ const ICON = {
   soundOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/></svg>',
 };
 
+/** A drawing board that is always 360 by 440 units, whatever the phone. draw(g) paints it. */
+function canvasStage(ctx, label, draw) {
+  const W = 360, H = 440;
+  const canvas = h('canvas.field-canvas', { role: 'img', 'aria-label': label });
+  const g = canvas.getContext('2d');
+  const paint = () => {
+    if (!canvas.width) return;
+    const k = canvas.width / W;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    draw(g);
+  };
+  const ro = new ResizeObserver(() => {
+    if (!canvas.clientWidth) return;
+    canvas.width = Math.round(canvas.clientWidth * Math.min(3, devicePixelRatio || 1));
+    canvas.height = Math.round(canvas.width * H / W);
+    paint();
+  });
+  ro.observe(canvas);
+  let raf = 0;
+  ctx.onCleanup(() => { ro.disconnect(); cancelAnimationFrame(raf); });
+  return {
+    canvas, W, H, paint,
+    at: (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; },
+    /** Call step(seconds, total) every frame until it returns false. */
+    run(step) {
+      cancelAnimationFrame(raf);
+      let prev = performance.now(), total = 0;
+      const tick = (now) => {
+        if (!ctx.alive) return;
+        const dt = Math.min(0.04, Math.max(0, now - prev) / 1000);
+        prev = now; total += dt;
+        const more = step(dt, total) !== false;
+        paint();
+        if (more) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    },
+    stop: () => cancelAnimationFrame(raf),
+  };
+}
+const disc = (g, x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+
+const GROUPS = [
+  ['Board games', ['box', 'ttt', 'carrom', 'battleship']],
+  ['Sports', ['bookcricket', 'bowling', 'golf', 'darts', 'basketball', 'archery']],
+  ['Words and guessing', ['npat', 'badshah', 'wordchain', 'hangman', 'number', 'flags', 'forehead', 'twisters']],
+];
+
 const App = {
   games: [],
   cleanup: [],
@@ -147,10 +195,11 @@ const App = {
         h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 or 4 friends.')),
         sound),
       !installed && this.offlineEl,
-      h('div.tiles', null, this.games.map((g) => h('button.tile', { type: 'button', onclick: () => { Sound.tap(); this.setup(g); } },
-        h('span.tile-art', { html: g.icon }),
-        h('span.tile-name', null, g.name),
-        h('span.tile-count', null, g.counts.join(' or ') + ' players')))),
+      GROUPS.map(([title, ids]) => h('section', null, h('h2', null, title),
+        h('div.tiles', null, ids.map((id) => this.games.find((g) => g.id === id)).filter(Boolean).map((g) => h('button.tile', { type: 'button', onclick: () => { Sound.tap(); this.setup(g); } },
+          h('span.tile-art', { html: g.icon }),
+          h('span.tile-name', null, g.name),
+          h('span.tile-count', null, g.counts.join(' or ') + ' players')))))),
       installed && this.offlineEl));
     this.paintOffline();
   },

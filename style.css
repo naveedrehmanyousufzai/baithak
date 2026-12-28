@@ -215,3 +215,40 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 .frames .now { background: #fff; color: var(--ink); }
 .frames span { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .frames b { font-size: 16px; font-weight: 800; }
+
+/* Groups on the home screen */
+.home section + section { margin-top: 24px; }
+.home h2 { font-size: 22px; margin-bottom: 10px; }
+
+/* Drawing board shared by golf, darts, basketball and archery */
+.field-canvas { width: 100%; max-width: calc((100vh - 230px) * 360 / 440); aspect-ratio: 360 / 440; border-radius: 18px; display: block; touch-action: none; }
+
+/* Flags quiz */
+.panel.flag { padding: 6px; }
+.flag-face { font-size: min(150px, 22vh); line-height: 1.15; text-align: center; }
+.buzzers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.buzzers button { background: var(--c); color: #fff; border: 4px solid #fff; border-radius: 24px; min-height: 92px; font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.buzzers button:disabled { opacity: .3; }
+.text-btn { color: #fff; font-weight: 700; font-size: 16px; min-height: 44px; padding: 0 16px; text-decoration: underline; text-underline-offset: 4px; }
+.pick { background: #fff; border-radius: 18px; min-height: 52px; font-size: 19px; font-weight: 800; width: 100%; }
+.stage > .track { margin: 0; }
+
+/* Forehead guess: laid out for a phone held sideways */
+.side { position: fixed; inset: 0; z-index: 6; background: var(--c); color: #fff; display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
+.side-mid { flex: 1; position: relative; display: grid; place-items: center; min-height: 0; }
+.side-word { writing-mode: vertical-rl; font-size: min(17vw, 9vh); font-weight: 800; line-height: 1.1; text-align: center; margin: auto; max-height: 100%; }
+.side-clock { writing-mode: vertical-rl; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; font-weight: 800; }
+.side button { flex: none; height: 19%; display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #fff; }
+.side button span { writing-mode: vertical-rl; }
+.side-skip { background: rgb(0 0 0 / .35); }
+.side-got { background: #0f7f55; border-top: 4px solid #fff !important; }
+.word-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.word-list span { background: #eceef7; border-radius: 12px; padding: 5px 10px; font-weight: 700; font-size: 15px; text-decoration: line-through; }
+.word-list .yes { background: #d5efe4; text-decoration: none; }
+
+/* Tongue twisters */
+.twister { font-size: 30px; font-weight: 800; line-height: 1.25; text-align: center; padding: 14px 0; text-wrap: balance; }
+
+/* Setup rows with many choices */
+.segment { flex-wrap: wrap; }
+.segment button { min-width: 72px; }
