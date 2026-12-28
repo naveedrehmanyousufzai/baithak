@@ -264,6 +264,9 @@ function playBowling(ctx, T, view) {
   const rolls = ctx.players.map(() => []);
   const order = ctx.players.map((_, k) => (ctx.round + k) % ctx.count);
   let slot = 0, frame = 0, inFrame = [];
+  Sfx.room('alley', ['drop', 'roll', 'crash', 'pin', 'gutter', 'machine', 'cheer']);
+  ctx.onCleanup(() => rumble?.stop());
+  let struck = false, rumble = null;
   let ball = null, x = 0, mode = 'aim', drag = null, time = 0, bank = 0, lastHit = 0;
   let pins = [], gone = [], show = null; // show: the machine clearing or setting pins
   const me = () => order[slot];
@@ -330,8 +333,10 @@ function playBowling(ctx, T, view) {
       while (bank >= B.STEP) {
         bank -= B.STEP;
         B.step(ball, pins, (kind, force) => {
-          if (kind === 'gutter') Sound.tone(110, 0.4, 'sawtooth', 0.06);
-          else if (time - lastHit > 0.025) { lastHit = time; Sound.knock(0.16 + Math.min(0.12, force / 40000)); }
+          const pan = ball.x / 1500;
+          if (kind === 'gutter') Sfx.play('gutter', 0.8, { pan });
+          else if (!struck) { struck = true; Sfx.play(pins.length > 4 ? 'crash' : 'pin', 0.45 + Math.min(0.6, force / 9000), { pan }); }
+          else if (time - lastHit > 0.045) { lastHit = time; Sfx.play('pin', Math.min(0.6, force / 5000), { pan, vary: 0.14 }); }
         });
       }
       if ((B.done(ball, pins) && time > 1.5) || time > 5) { mode = 'wait'; ctx.later(count, 350); }
@@ -344,6 +349,10 @@ function playBowling(ctx, T, view) {
     }
     placePins();
     placeBall(dt);
+    if (rumble) { // the ball's own noise: louder and higher when fast, softer as it goes away
+      const v = ball ? Math.hypot(ball.vx, ball.vy) / 1000 : 0, near = ball ? 1 - Math.min(0.55, ball.y / 13000) : 0;
+      if (mode !== 'roll' || ball.y > 7300) { rumble.stop(); rumble = null; } else rumble.set(Math.min(0.9, v / 7) * near * (ball.gutter ? 1.2 : 1), 0.6 + v / 14);
+    }
     // The camera follows the ball part of the way, then drifts back.
     const near = ball && ball.y > 0 && mode !== 'aim';
     const go = near ? Math.min(1, ball.y / 6200) : 0;
@@ -361,6 +370,7 @@ function playBowling(ctx, T, view) {
   function machine(fresh, then) {
     const old = gone;
     view.sweep.visible = true;
+    Sfx.play('machine', 0.45);
     show = {
       t: 0,
       then: () => { gone = []; view.sweep.visible = false; then(); },
@@ -431,9 +441,10 @@ function playBowling(ctx, T, view) {
     const speed = dy / dt; // screen points per millisecond, upwards
     if (dy < 18 || speed < 0.15 || Math.abs(dx) > dy * 2) return;
     ball = B.throwBall(x, Math.atan2(dx, dy) * 0.22, 4600 + Math.min(1, speed / 2) * 4200);
-    mode = 'roll'; time = 0; bank = 0; lastHit = 0;
+    mode = 'roll'; time = 0; bank = 0; lastHit = 0; struck = false;
     ctx.status('');
-    Sound.tone(90, 0.9, 'triangle', 0.2);
+    Sfx.play('drop', 0.75);
+    rumble?.stop(); rumble = Sfx.loop('roll');
     view.wake();
   });
   el.addEventListener('pointercancel', () => { drag = null; });
@@ -446,7 +457,7 @@ function playBowling(ctx, T, view) {
     rolls[p].push(n);
     inFrame.push(n);
     const strike = before === 10 && n === 10, clear = pins.length === 0;
-    if (strike || clear) Sound.win(); else if (n) Sound.good(); else Sound.bad();
+    if (strike || clear) Sfx.play('cheer', 0.7, { vary: 0 });
     const text = strike ? 'STRIKE!' : clear ? 'SPARE!' : n === 0 ? 'No pins' : `${n} ${n === 1 ? 'pin' : 'pins'}`;
     ctx.status(text);
     paintCard();

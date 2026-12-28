@@ -70,11 +70,11 @@ const Sound = {
     o.start(t);
     o.stop(t + dur);
   },
-  tap() { this.tone(420, 0.06, 'triangle'); },
-  good() { this.tone(620, 0.1, 'triangle'); this.tone(930, 0.16, 'triangle', 0.15, 0.08); },
-  bad() { this.tone(190, 0.2, 'sawtooth', 0.07); },
-  win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.16, i * 0.11)); },
-  knock(v) { this.tone(900 + Math.random() * 300, 0.04, 'triangle', Math.min(0.25, v)); },
+  tap() { Sfx.play('tap', 0.45); },
+  good() { Sfx.play('good', 0.5, { vary: 0 }); },
+  bad() { Sfx.play('bad', 0.55, { vary: 0 }); },
+  win() { Sfx.play('win', 0.6, { vary: 0 }); },
+  knock(v) { Sfx.play('clack', Math.min(0.9, v * 3)); },
 };
 
 const COLORS = [
@@ -172,6 +172,7 @@ const App = {
 
   /* ---------- Home ---------- */
   home() {
+    Sfx.room('room');
     this.color('#ffb81c');
     const sound = h('button.icon-btn', {
       type: 'button',

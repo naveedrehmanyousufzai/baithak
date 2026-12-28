@@ -2,6 +2,6 @@
 
 Nineteen games for 2 or 4 friends sharing one phone. Works without internet once it is on the Home Screen.
 
-Plain HTML, CSS and JavaScript, with no build step. Bowling and Darts use three.js (MIT licence), kept in `vendor/`, and `stage3d.js`. `sw.js` saves the app on the phone. **Change `VERSION` in `sw.js` whenever any file changes**, or phones keep the old copy.
+Plain HTML, CSS and JavaScript, with no build step. Seven games are in 3D: Bowling, Darts, Mini Golf, Carrom, Archery, Basketball and Battleship. They use three.js (MIT licence), kept in `vendor/`, `stage3d.js` (lights, materials, splat-mapped ground, water, smoke) and `body3d.js` (arms and hands moved by inverse kinematics). `sfx.js` plays the sounds in `sounds/`, which are mixed from CC0 recordings. `sw.js` saves the app on the phone. **Change `VERSION` in `sw.js` whenever any file changes**, or phones keep the old copy.
 
 `tests/` holds the checks used while building. Their paths match the machine they were written on.

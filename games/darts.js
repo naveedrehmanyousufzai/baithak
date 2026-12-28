@@ -179,6 +179,7 @@ function playDarts(ctx, T, view) {
   const left = Array(ctx.count).fill(ctx.opts.from);
   let turn = ctx.round % ctx.count, thrown = 0, before = 0, sight = null, mode = 'aim', clock = 0;
   const fly = [null, null, null]; // each thrown dart: where it goes and how far it is
+  Sfx.room('pub', ['whoosh', 'thunk', 'kerb', 'wire', 'cheer']);
   const el = Stage3D.open(ctx, view, 'Dartboard', 'dartroom');
   ctx.stage.append(el, h('p.on-color', null, 'Hold to aim, let go to throw.'));
   const board = new T.Plane(new T.Vector3(0, 0, 1), 0), look = { x: 0, y: 0 };
@@ -246,7 +247,7 @@ function playDarts(ctx, T, view) {
     const [x, y] = aim();
     sight = null;
     fly[thrown++] = { x: x + (Math.random() - 0.5) * 0.04, y: y + (Math.random() - 0.5) * 0.04, yaw: (Math.random() - 0.5) * 0.5, up: -0.36 - Math.random() * 0.14, t: 0, after: 0 };
-    Sound.tone(700, 0.08, 'sine', 0.05);
+    Sfx.play('whoosh', 0.4, { vary: 0.12 });
     view.wake();
   });
 
@@ -261,8 +262,10 @@ function playDarts(ctx, T, view) {
   }
   function land(f) {
     const res = DartBoard.score(f.x, -f.y);
-    Sound.tone(res.points ? 170 : 110, 0.09, 'square', 0.12);
-    Sound.knock(0.12);
+    const off = Math.hypot(f.x, f.y), wire = Math.min(...[DartBoard.BULL, DartBoard.OUTER, DartBoard.T1, DartBoard.T2, DartBoard.D1, DartBoard.D2].map((r) => Math.abs(off - r)));
+    if (off < 1.36) Sfx.play('thunk', 0.9, { pan: f.x / 4, vary: 0.08 }); else Sfx.play('kerb', 0.8);
+    if (wire < 0.018) Sfx.play('wire', 0.35);
+    if (res.points >= 50) Sfx.play('cheer', 0.5, { vary: 0 });
     left[turn] -= res.points;
     if (left[turn] === 0) {
       mode = 'over';
