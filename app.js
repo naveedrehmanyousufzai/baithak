@@ -135,7 +135,7 @@ const disc = (g, x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x,
 
 const GROUPS = [
   ['Board games', ['ludo', 'carrom', 'battleship', 'box', 'ttt']],
-  ['Sports', ['bookcricket', 'bowling', 'golf', 'darts', 'basketball', 'archery']],
+  ['Sports', ['bookcricket', 'bowling', 'skeeball', 'golf', 'darts', 'basketball', 'archery']],
   ['Words and guessing', ['npat', 'badshah', 'wordchain', 'hangman', 'number', 'flags', 'forehead', 'drawguess', 'twisters']],
 ];
 

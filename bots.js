@@ -14,6 +14,7 @@ const Bots = {
     basketball: [36, 25, 16], // the ring is 30 wide
     bowling: [0.04, 0.022, 0.006], // angle
     carrom: [0.17, 0.06, 0.01], // angle
+    skeeball: [[0.03, 0.4], [0.014, 0.2], [0.004, 0.06]], // angle, and speed
     golf: [0.12, 0.05, 0.016], // angle, and share of the power
   },
   /** Try a long list a little at a time, so the picture never stops. Ends with the best one. */
@@ -242,6 +243,20 @@ const Bots = {
     const B = BowlingPhysics, copy = pins.map((p) => ({ ...p })), ball = B.throwBall(t.x, t.angle, 7600);
     for (let i = 0; i < 1500 && !B.done(ball, copy); i++) B.step(ball, copy);
     return copy.filter((p) => p.down).length - Math.abs(t.x) / 5000;
+  },
+
+  /** Skeeball: rolls to try, as { x, angle, speed }. */
+  skeeRolls(limit, skill) {
+    const out = [], K = Skee;
+    for (const x of skill === 2 ? [0, 0, -limit, limit] : skill ? [0, 0.12, -0.12] : [0]) for (let i = 0; i < 20; i++) out.push({ x, angle: Bots.miss(0.008), speed: K.SLOW + 0.3 + Math.random() * (K.FAST - K.SLOW - 0.3) });
+    return out;
+  },
+  /** The points a roll brings on average, when the hand is a little off. */
+  skeeScore({ x, angle, speed }, skill) {
+    const K = Skee, [turn, push] = this.MISS.skeeball[skill];
+    let sum = 0;
+    for (const [a, s2] of skill ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) { const b = K.roll(x, angle + a * turn, speed + s2 * push); let r; while (r === undefined) r = K.step(b); sum += r === 'back' ? 0 : r; }
+    return sum;
   },
 
   /** Mini golf: how far every place is from the cup, going around the walls and the water. Squares of 10. */
