@@ -13,7 +13,7 @@
     chor: { name: 'Chor', points: 0, tip: "Don't get caught." },
   };
   App.register({
-    id: 'badshah', name: 'Badshah Wazeer Chor Sipahi', counts: [4],
+    id: 'badshah', name: 'Badshah Wazeer Chor Sipahi', counts: [4], computer: 'luck',
     icon: `<svg viewBox="0 0 132 76">${['badshah', 'wazeer', 'chor'].map((r, i) => ART[r].replace('<svg viewBox="0 0 60 60">', `<g transform="translate(${i * 42} 14) scale(.8)">`).replace('</svg>', '</g>')).join('')}</svg>`,
     rules: [
       'Pass the phone round. Each player looks at their own secret chit.',
@@ -38,6 +38,7 @@
         function peek(k) {
           if (k === 4) return reveal();
           const i = (first + k) % 4;
+          if (ctx.players[i].bot) return peek(k + 1);
           ctx.pass(i, "Your chit is secret. Don't let anyone see.", () => {
             const role = roles[i];
             let seen = false;
@@ -76,11 +77,12 @@
           ctx.status(`${wazeer.name} is the Wazeer. Who is the Chor?`);
           Sound.good();
           ctx.stage.replaceChildren(
-            h('p.on-color', null, `Everyone can look now. ${wazeer.name}, tap the player you suspect.`),
+            h('p.on-color', null, `Everyone can look now. ${wazeer.bot ? 'The computer is guessing.' : `${wazeer.name}, tap the player you suspect.`}`),
             h('div.chits', null, ctx.players.map((p) => {
               const known = roles[p.i] === 'badshah' || roles[p.i] === 'wazeer';
               return chit(p, known, known ? null : () => judge(p.i));
             })));
+          ctx.bot(w, () => judge(Bots.pick([roles.indexOf('chor'), roles.indexOf('sipahi')])), 2400);
         }
 
         function judge(guess) {
@@ -99,7 +101,7 @@
             return el;
           }));
           if (round < ctx.opts.rounds) {
-            ctx.stage.replaceChildren(cards, h('button.primary', { type: 'button', onclick: () => { Sound.tap(); deal(); } }, 'Next round'));
+            ctx.stage.replaceChildren(cards, h('button.primary.still', { type: 'button', onclick: () => { Sound.tap(); deal(); } }, 'Next round'));
           } else {
             ctx.stage.replaceChildren(cards);
             const top = Math.max(...total);

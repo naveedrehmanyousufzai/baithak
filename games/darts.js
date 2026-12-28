@@ -161,7 +161,7 @@ function buildDarts(T) {
 }
 
 App.register({
-  id: 'darts', name: 'Darts', counts: [2, 4],
+  id: 'darts', name: 'Darts', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><circle cx="42" cy="38" r="33" fill="#22265c"/><circle cx="42" cy="38" r="25" fill="#f6dca6"/><circle cx="42" cy="38" r="17" fill="#d32f3f"/><circle cx="42" cy="38" r="10" fill="#f6dca6"/><circle cx="42" cy="38" r="4.5" fill="#0f7f55"/><path d="M43 37l28-17" stroke="#22265c" stroke-width="4" stroke-linecap="round"/><path d="M70 21l6-13 7 6 9 1-9 11z" fill="#2360cf" stroke="#22265c" stroke-width="2.5" stroke-linejoin="round"/></svg>',
   rules: [
     'Hold the board to aim. The sight sits above your finger and moves a little.',
@@ -244,13 +244,21 @@ function playDarts(ctx, T, view) {
   el.addEventListener('pointermove', (e) => { if (sight?.id === e.pointerId) move(e); });
   el.addEventListener('pointercancel', () => { sight = null; });
   el.addEventListener('pointerup', (e) => {
-    if (sight?.id !== e.pointerId) return;
+    if (sight?.id === e.pointerId) letGo();
+  });
+  function letGo() {
     const [x, y] = aim();
     sight = null;
     fly[thrown++] = { x: x + (Math.random() - 0.5) * 0.04, y: y + (Math.random() - 0.5) * 0.04, yaw: (Math.random() - 0.5) * 0.5, up: -0.36 - Math.random() * 0.14, t: 0, after: 0 };
     Sfx.play('whoosh', 0.4, { vary: 0.12 });
     view.wake();
-  });
+  }
+  function robot(skill) {
+    const off = Bots.MISS.darts[skill], [x, y] = Bots.darts(left[turn], skill), tx = x + Bots.miss(off), ty = y + Bots.miss(off);
+    sight = { id: 'computer', t: clock, p: Math.random() * 6, x: 0, y: 0 };
+    view.wake();
+    ctx.glide(650, (f) => { sight.x = tx * f; sight.y = ty * f; }, () => ctx.later(letGo, 150 + rand(300)));
+  }
 
   function begin() {
     fly.fill(null); thrown = 0; before = left[turn]; mode = 'aim';
@@ -260,6 +268,7 @@ function playDarts(ctx, T, view) {
     ctx.turn(turn); ctx.scores(left);
     ctx.status(`${ctx.players[turn].name} needs ${left[turn]}`);
     view.wake();
+    ctx.bot(turn, robot);
   }
   function land(f) {
     const res = DartBoard.score(f.x, -f.y);
@@ -283,7 +292,7 @@ function playDarts(ctx, T, view) {
     } else {
       ctx.scores(left);
       ctx.status(`${res.text}. ${left[turn]} left`);
-      if (thrown < 3) return;
+      if (thrown < 3) { ctx.bot(turn, robot); return; }
       mode = 'wait';
     }
     ctx.later(() => { turn = (turn + 1) % ctx.count; begin(); }, 1900);

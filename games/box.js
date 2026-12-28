@@ -1,6 +1,6 @@
 'use strict';
 App.register({
-  id: 'box', name: 'Make the Box', counts: [2, 4],
+  id: 'box', name: 'Make the Box', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><rect x="12" y="10" width="28" height="28" fill="#fbdfe1"/><rect x="40" y="38" width="28" height="28" fill="#dce7fb"/><g stroke-width="5" stroke-linecap="round"><path d="M12 10h28v28H12z" fill="none" stroke="#d32f3f"/><path d="M40 38h28v28H40z" fill="none" stroke="#2360cf"/><path d="M68 10v28" stroke="#0f7f55"/></g><g fill="#22265c"><circle cx="12" cy="10" r="4.5"/><circle cx="40" cy="10" r="4.5"/><circle cx="68" cy="10" r="4.5"/><circle cx="12" cy="38" r="4.5"/><circle cx="40" cy="38" r="4.5"/><circle cx="68" cy="38" r="4.5"/><circle cx="12" cy="66" r="4.5"/><circle cx="40" cy="66" r="4.5"/><circle cx="68" cy="66" r="4.5"/></g></svg>',
   rules: [
     'Tap between two dots to draw a line.',
@@ -66,7 +66,7 @@ App.register({
         owner.set(`${bx},${by}`, turn);
         fills.append(s('rect', { x: M + bx * G, y: M + by * G, width: G, height: G, fill: p.soft }));
         const t = s('text', { x: M + (bx + 0.5) * G, y: M + (by + 0.5) * G + 9, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 800, fill: p.hex });
-        t.textContent = [...p.name][0].toUpperCase() + (/^Player \d$/.test(p.name) ? p.i + 1 : '');
+        t.textContent = [...p.name][0].toUpperCase() + (p.name.match(/^(?:Player|Computer) (\d)$/)?.[1] || '');
         fills.append(t);
       }
       boxes[turn] += made;
@@ -77,7 +77,8 @@ App.register({
     function paint(made) {
       ctx.turn(turn);
       ctx.scores(boxes);
-      ctx.status(made ? `${ctx.players[turn].name}, go again` : `${ctx.players[turn].name}, draw a line`);
+      ctx.ask(turn, made ? `${ctx.players[turn].name}, go again` : `${ctx.players[turn].name}, draw a line`);
+      ctx.bot(turn, (skill) => draw(Bots.box(n, (k) => lines.has(k), ctx.count, skill)), made ? 450 : 800);
     }
     function end() {
       over = true;

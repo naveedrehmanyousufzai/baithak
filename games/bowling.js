@@ -244,7 +244,7 @@ function buildAlley(T) {
 }
 
 App.register({
-  id: 'bowling', name: 'Bowling', counts: [2, 4],
+  id: 'bowling', name: 'Bowling', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><g stroke="#22265c" stroke-width="3" fill="#fff"><path d="M27 6c6 0 8 6 6 13-2 6 0 9 3 15 4 9 2 22-3 30H21c-5-8-7-21-3-30 3-6 5-9 3-15-2-7 0-13 6-13z"/><path d="M55 6c6 0 8 6 6 13-2 6 0 9 3 15 4 9 2 22-3 30H49c-5-8-7-21-3-30 3-6 5-9 3-15-2-7 0-13 6-13z"/></g><path d="M20 23h14M48 23h14" stroke="#d32f3f" stroke-width="5"/><circle cx="74" cy="50" r="20" fill="#2360cf" stroke="#22265c" stroke-width="3"/><g fill="#22265c"><circle cx="70" cy="42" r="3"/><circle cx="79" cy="42" r="3"/><circle cx="75" cy="51" r="3"/></g></svg>',
   rules: [
     'Slide the ball left or right, then flick it up the lane.',
@@ -411,9 +411,10 @@ function playBowling(ctx, T, view) {
     view.ball.material = view.ball2.material = view.ballMat(ctx.players[me()].hex);
     view.ball.quaternion.setFromAxisAngle(axis.set(1, 0, 0), 0.75);
     ctx.turn(me());
-    ctx.status(text || `${ctx.players[me()].name}, flick the ball`);
+    if (text) ctx.status(text); else ctx.ask(me(), `${ctx.players[me()].name}, flick the ball`);
     paintCard();
     view.wake();
+    ctx.bot(me(), robot);
   }
 
   el.addEventListener('pointerdown', (e) => {
@@ -441,13 +442,21 @@ function playBowling(ctx, T, view) {
     const dx = ex - from[0], dy = from[1] - ey, dt = Math.max(8, et - from[2]);
     const speed = dy / dt; // screen points per millisecond, upwards
     if (dy < 18 || speed < 0.15 || Math.abs(dx) > dy * 2) return;
-    ball = B.throwBall(x, Math.atan2(dx, dy) * 0.22, 4600 + Math.min(1, speed / 2) * 4200);
+    roll(Math.atan2(dx, dy) * 0.22, 4600 + Math.min(1, speed / 2) * 4200);
+  });
+  function robot(skill) {
+    Bots.search(ctx, Bots.bowlingThrows(pins), (t) => Bots.bowlingScore(pins, t, skill), (best) => {
+      ctx.glide(600, (f) => { x = best.x * f; view.wake(); }, () => roll(best.angle + Bots.miss(Bots.MISS.bowling[skill]), 7600));
+    });
+  }
+  function roll(angle, speed) {
+    ball = B.throwBall(x, angle, speed);
     mode = 'roll'; time = 0; bank = 0; lastHit = 0; struck = false;
     ctx.status('');
     Sfx.play('drop', 0.75);
     rumble?.stop(); rumble = Sfx.loop('roll');
     view.wake();
-  });
+  }
   el.addEventListener('pointercancel', () => { drag = null; });
 
   function count() {

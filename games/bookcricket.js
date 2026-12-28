@@ -3,7 +3,7 @@
   // A book always opens with an even page on the left, so its last digit is 0, 2, 4, 6 or 8.
   const RUNS = { 2: 2, 4: 4, 6: 6, 8: 1 };
   App.register({
-    id: 'bookcricket', name: 'Book Cricket', counts: [2, 4],
+    id: 'bookcricket', name: 'Book Cricket', counts: [2, 4], computer: 'luck',
     icon: '<svg viewBox="0 0 110 76"><path d="M55 16C42 6 22 6 6 10v54c16-4 36-4 49 6 13-10 33-10 49-6V10C88 6 68 6 55 16z" fill="#fff" stroke="#22265c" stroke-width="4" stroke-linejoin="round"/><path d="M55 16v54" stroke="#22265c" stroke-width="3"/><text x="30" y="49" font-size="28" font-weight="800" text-anchor="middle" fill="#0f7f55" font-family="ui-rounded,system-ui,sans-serif">6</text><circle cx="80" cy="39" r="13" fill="#d32f3f"/><path d="M72 30c6 5 6 13 0 18M88 30c-6 5-6 13 0 18" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.5"/></svg>',
     rules: [
       'Hold the book to flip the pages. Let go to open it.',
@@ -46,15 +46,18 @@
         const p = ctx.players[order[at]];
         ctx.turn(p.i);
         ctx.status(`${p.name} is batting`);
-        call.textContent = 'Hold the book';
+        call.textContent = p.bot ? 'Here we go' : 'Hold the book';
         page(anyPage());
         paint();
+        robot();
       }
+      /** The computer holds the book and lets go, with the same luck as everybody. */
+      function robot() { ctx.bot(order[at], () => { press(); ctx.later(release, 450 + rand(500)); }, 850); }
       const press = (e) => {
         if (busy || flip) return;
-        e.preventDefault();
-        if (e.pointerId !== undefined) book.setPointerCapture(e.pointerId);
-        call.textContent = 'Let go!';
+        e?.preventDefault();
+        if (e?.pointerId !== undefined) book.setPointerCapture(e.pointerId);
+        call.textContent = e ? 'Let go!' : '\u00a0';
         book.classList.add('flip');
         flip = setInterval(() => { page(anyPage()); Sound.tone(1400, 0.02, 'square', 0.02); }, 55);
       };
@@ -91,7 +94,7 @@
         paint();
         const last = at === order.length - 1;
         const chased = last && me.runs > best();
-        if (me.out < ctx.opts.wickets && !chased) return;
+        if (me.out < ctx.opts.wickets && !chased) return robot();
         busy = true;
         if (last) {
           const top = Math.max(...inn.map((x) => x.runs));

@@ -1,6 +1,6 @@
 'use strict';
 App.register({
-  id: 'number', name: 'Guess the Number', counts: [2],
+  id: 'number', name: 'Guess the Number', counts: [2], computer: true,
   icon: '<svg viewBox="0 0 110 76"><rect x="6" y="12" width="60" height="54" rx="12" fill="#2360cf"/><text x="36" y="52" font-size="36" font-weight="800" text-anchor="middle" fill="#fff" font-family="ui-rounded,system-ui,sans-serif">42</text><g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M88 32V10M79 18l9-9 9 9" stroke="#0f7f55"/><path d="M88 44v22M79 58l9 9 9-9" stroke="#d32f3f"/></g></svg>',
   rules: [
     'Each player picks a secret number.',
@@ -34,6 +34,7 @@ App.register({
     }
 
     function pick(p, then) {
+      if (ctx.players[p].bot) { secret[p] = 1 + rand(max); return then(); }
       ctx.pass(p, 'Pick your secret number. Keep the screen to yourself.', () => {
         ctx.status(`Your secret number, 1 to ${max}`);
         const { show, error, keys } = pad('Set', (n) => {
@@ -49,8 +50,9 @@ App.register({
     function guess(p) {
       const foe = 1 - p, me = ctx.players[p], them = ctx.players[foe];
       ctx.turn(p);
-      ctx.status(found[foe] ? `Last chance, ${me.name}! Guess ${them.name}'s number` : `${me.name}, guess ${them.name}'s number`);
-      const { show, error, keys } = pad('Guess', (n) => {
+      ctx.ask(p, found[foe] ? `Last chance, ${me.name}! Guess ${them.name}'s number` : `${me.name}, guess ${them.name}'s number`);
+      const { show, error, keys } = pad('Guess', submit);
+      function submit(n) {
         if (n < low[p] || n > high[p]) return `It is between ${low[p]} and ${high[p]}.`;
         tries[p]++;
         if (n === secret[foe]) {
@@ -64,8 +66,9 @@ App.register({
           Sound.tone(up ? 700 : 260, 0.2, 'triangle');
         }
         result(p);
-      });
+      }
       ctx.stage.replaceChildren(h('div.panel', null, last[p] && h('p.center.note', null, `Last guess: ${last[p]}`), show, error, range(p)), keys);
+      ctx.bot(p, (skill) => { const n = Bots.number(low[p], high[p], skill); show.textContent = String(n); Sound.tap(); ctx.later(() => submit(n), 800); }, 1100);
     }
 
     function range(p) {
@@ -90,7 +93,8 @@ App.register({
       ctx.stage.replaceChildren(h('div.panel', null,
         h('p.digits', { style: 'font-size:34px;padding:12px 0' }, found[p] ? 'Found it!' : (last[p].includes('higher') ? 'Higher \u2191' : 'Lower \u2193')),
         found[p] ? h('p.center.note', null, `${them.name} gets one last guess.`) : range(p)),
-      h('button.primary', { type: 'button', onclick: () => { Sound.tap(); guess(foe); } }, `${them.name}'s turn`));
+      ...(ctx.crowd ? [h('button.primary', { type: 'button', onclick: () => { Sound.tap(); guess(foe); } }, `${them.name}'s turn`)] : []));
+      if (!ctx.crowd) ctx.later(() => guess(foe), 1900); // the computer needs no handing over
     }
   },
 });

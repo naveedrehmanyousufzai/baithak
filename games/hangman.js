@@ -13,7 +13,7 @@
   ];
   const used = new Set();
   App.register({
-    id: 'hangman', name: 'Hangman', counts: [2],
+    id: 'hangman', name: 'Hangman', counts: [2], computer: true,
     icon: '<svg viewBox="0 0 100 76"><g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 71h34M18 71V6h34v9" stroke="#22265c"/><circle cx="52" cy="23" r="8" stroke="#d32f3f"/><path d="M52 31v17M52 36l-9 7M52 36l9 7M52 48l-8 12M52 48l8 12" stroke="#d32f3f"/></g><path d="M68 71h10M84 71h10" stroke="#2360cf" stroke-width="5" stroke-linecap="round"/></svg>',
     rules: [
       'One player types a secret word. The other guesses it letter by letter.',
@@ -24,6 +24,7 @@
       const guesser = ctx.round % 2, setter = 1 - guesser;
       const G = ctx.players[guesser], S = ctx.players[setter];
       ctx.status('');
+      if (S.bot) { ctx.turn(guesser); return anyWord(); }
       ctx.pass(setter, `Type a secret word for ${G.name} to guess.`, () => {
         ctx.status(`${S.name}, set the word`);
         const word = h('input.text-field', { type: 'text', id: 'hw', maxLength: 20, autocomplete: 'off', autocorrect: 'off', spellcheck: false, autocapitalize: 'characters', enterKeyHint: 'done' });
@@ -49,16 +50,18 @@
           h('button.primary', { type: 'submit' }, 'Use this word'),
           h('button.secondary', {
             type: 'button',
-            onclick: () => {
-              const all = Object.entries(WORDS).flatMap(([k, v]) => v.split(',').map((w) => [w, k]));
-              let pool = all.filter(([w]) => !used.has(w));
-              if (!pool.length) { used.clear(); pool = all; }
-              const [w, k] = pool[rand(pool.length)];
-              used.add(w);
-              begin(w, k);
-            },
+            onclick: anyWord,
           }, 'Let the phone pick'))));
       });
+
+      function anyWord() {
+        const all = Object.entries(WORDS).flatMap(([k, v]) => v.split(',').map((w) => [w, k]));
+        let pool = all.filter(([w]) => !used.has(w));
+        if (!pool.length) { used.clear(); pool = all; }
+        const [w, k] = pool[rand(pool.length)];
+        used.add(w);
+        begin(w, k);
+      }
 
       function begin(word, hint) {
         ctx.pass(guesser, 'Guess the word, one letter at a time.', () => {
@@ -72,6 +75,12 @@
             h('div.panel', null, art, row, hint && h('p.note.center', { style: 'margin-top:12px' }, `Hint: ${hint}`)),
             h('div.keys', null, keys));
           paint();
+          robot();
+
+          /** The computer sees only the letters that are found, like a person. */
+          function robot() {
+            ctx.bot(guesser, (skill) => guess(Bots.hangman([...word].map((l) => (l === ' ' || tried.has(l) ? l : '_')).join(''), tried, skill, Object.values(WORDS).flatMap((w) => w.split(',')))), 1300);
+          }
 
           function guess(c) {
             if (over || tried.has(c)) return;
@@ -89,7 +98,7 @@
                 winners: [won ? guesser : setter], next: 'Swap and play', delay: 1300,
                 note: won ? `${G.name} found ${word}.` : `The word was ${word}.`,
               });
-            }
+            } else robot();
           }
           function paint() {
             art.innerHTML = `<svg class="gallows" viewBox="0 0 170 160" role="img" aria-label="${wrong} of 6 wrong"><g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 152h76M38 152V12h80v20" stroke="#22265c"/><g stroke="#d32f3f">${PARTS.slice(0, wrong).join('')}</g></g></svg>`;
@@ -99,7 +108,8 @@
               return h(over && !known ? 'span.missed' : 'span', null, known || over ? l : '');
             }));
             const left = 6 - wrong;
-            ctx.status(over ? (left ? 'Got it!' : 'Out of guesses') : `${G.name}, pick a letter. ${left} wrong ${left === 1 ? 'guess' : 'guesses'} left.`);
+            const rest = `${left} wrong ${left === 1 ? 'guess' : 'guesses'} left.`;
+            ctx.status(over ? (left ? 'Got it!' : 'Out of guesses') : G.bot ? `${G.name} is guessing. ${rest}` : `${G.name}, pick a letter. ${rest}`);
           }
         });
       }

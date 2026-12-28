@@ -97,6 +97,8 @@ main {
 .chip.active { background: #fff; color: var(--c); }
 .status { color: #fff; font-size: 19px; font-weight: 700; text-align: center; min-height: 52px; display: grid; place-items: center; padding: 6px 4px; line-height: 1.25; text-wrap: balance; }
 .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+.stage.locked { pointer-events: none; }
+.stage.locked .still { pointer-events: auto; }
 .panel { background: #fff; border-radius: 24px; padding: 18px; width: 100%; }
 .board { background: #fff; border-radius: 24px; width: 100%; display: block; touch-action: none; }
 .on-color { color: #fff; font-weight: 600; text-align: center; font-size: 16px; line-height: 1.35; }
@@ -280,3 +282,12 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 .guessers button { flex: 1; min-width: 0; min-height: 54px; border: 3px solid #fff; border-radius: 18px; background: var(--c); color: #fff; font-weight: 800; font-size: 16px; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
 /* Small screens need the room for the game itself. */
 @media (max-height: 700px) { .game > .brand { display: none; } }
+
+/* Playing against the computer */
+.robot { pointer-events: none; }
+.heard { text-align: center; font-weight: 800; font-size: 20px; }
+.heard:empty { display: none; }
+.home-head .tagline { font-weight: 800; font-size: 17px; margin-top: 2px; }
+.home-head .tagline-ur { font-family: 'Noto Nastaliq Urdu', 'Geeza Pro', serif; font-weight: 700; font-size: 18px; line-height: 2.1; text-align: left; }
+.home-icon { width: 84px; height: 84px; border-radius: 19px; flex: none; margin-right: 14px; box-shadow: 0 6px 18px rgb(34 38 92 / .3); }
+.home-head > div { flex: 1; min-width: 0; }

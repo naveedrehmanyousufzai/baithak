@@ -1,14 +1,14 @@
 // Saves the whole app on the phone so it opens with no internet.
 // Change VERSION whenever any file changes, so phones pick up the new copy.
-const VERSION = 'baithak-12';
+const VERSION = 'baithak-13';
 const FILES = [
-  './', 'style.css', 'sfx.js', 'app.js', 'brand.js', 'stage3d.js', 'body3d.js', 'vendor/three.js', 'manifest.webmanifest',
+  './', 'style.css', 'sfx.js', 'app.js', 'brand.js', 'bots.js', 'stage3d.js', 'body3d.js', 'vendor/three.js', 'manifest.webmanifest',
   'games/box.js', 'games/tictactoe.js', 'games/badshah.js', 'games/npat.js',
   'games/ludo.js', 'games/carrom.js', 'games/hangman.js', 'games/battleship.js', 'games/number.js',
   'games/bookcricket.js', 'games/wordchain.js', 'games/bowling.js',
   'games/golf.js', 'games/darts.js', 'games/basketball.js', 'games/archery.js',
   'games/flags.js', 'games/forehead.js', 'games/twisters.js', 'games/drawguess.js',
-  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/baithak-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png',
 ];
 const SOUNDS = `
   bad blast board bounce1 bounce2 bounce3 bow cannon cheer clack1 clack2 clack3 clap crash1

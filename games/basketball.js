@@ -159,7 +159,7 @@ function buildHoop(T) {
 }
 
 App.register({
-  id: 'basketball', name: 'Basketball', counts: [2, 4],
+  id: 'basketball', name: 'Basketball', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><rect x="40" y="4" width="54" height="38" rx="5" fill="#fff" stroke="#22265c" stroke-width="4"/><rect x="57" y="17" width="20" height="15" fill="none" stroke="#d32f3f" stroke-width="3"/><path d="M53 40l5 24h18l5-24M60 41l12 22M74 41L62 63" fill="none" stroke="#8b8fae" stroke-width="3"/><path d="M50 40h34" stroke="#d32f3f" stroke-width="6" stroke-linecap="round"/><circle cx="23" cy="50" r="19" fill="#f08a24" stroke="#22265c" stroke-width="3"/><path d="M23 31v38M4 50h38M10 37c8 7 8 19 0 26M36 37c-8 7-8 19 0 26" fill="none" stroke="#22265c" stroke-width="2.5"/></svg>',
   rules: [
     'Flick the ball up towards the ring.',
@@ -272,14 +272,23 @@ function playBasketball(ctx, T, view) {
     const dx = (end[0] - from[0]) * f, dy = (from[1] - end[1]) * f, dt = Math.max(8, end[2] - from[2]);
     if (dy < 20 || dy / dt < 0.15 || Math.abs(dx) > dy * 1.6) return;
     // Height is forgiving, direction is what counts.
-    const power = Math.min(1, dy / dt / 1.6), vy = -(730 + power * 130);
-    ball = { x: 180, y: 385, r: 26, t: 0, vx: dx / dy * 235, vy };
-    ball.reach = (-vy + Math.sqrt(vy * vy - 2 * Hoop.G * (385 - Hoop.Y))) / Hoop.G; // time until it comes down to the ring
+    shoot(dx / dy * 235, Math.min(1, dy / dt / 1.6));
+  });
+  const flight = (vy) => (-vy + Math.sqrt(vy * vy - 2 * Hoop.G * (385 - Hoop.Y))) / Hoop.G; // time until it comes down to the ring
+  function robot(skill) {
+    const power = 0.4 + Math.random() * 0.5, t = flight(-(730 + power * 130));
+    const x = moves(k) ? 180 + Math.sin((clock + t) * 1.5) * 90 : rim();
+    shoot((x + Bots.miss(Bots.MISS.basketball[skill]) - 180) / t, power);
+  }
+  function shoot(vx, power) {
+    const vy = -(730 + power * 130);
+    ball = { x: 180, y: 385, r: 26, t: 0, vx, vy };
+    ball.reach = flight(vy);
     mode = 'fly'; bank = 0;
     ctx.status('');
     Sfx.play('step', 0.4); Sfx.play('whoosh', 0.22, { rate: 0.7 });
     view.wake();
-  });
+  }
   function next() {
     k++;
     if (k === N) { k = 0; slot++; }
@@ -295,7 +304,8 @@ function playBasketball(ctx, T, view) {
     mode = 'aim'; ball = null; after = null; push = 0; down = 0.5;
     view.arms.forEach(({ arm }) => arm.paint(Body3D.sleeve(ctx.players[who()].hex, 0.3)));
     ctx.turn(who()); ctx.scores(pts);
-    ctx.status(`${ctx.players[who()].name}, flick the ball`);
+    ctx.ask(who(), `${ctx.players[who()].name}, flick the ball`);
+    ctx.bot(who(), robot, 1100);
     note.textContent = `Ball ${k + 1} of ${N}`;
     view.wake();
   }

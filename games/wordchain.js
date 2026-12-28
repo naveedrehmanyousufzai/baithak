@@ -1,6 +1,6 @@
 'use strict';
 App.register({
-  id: 'wordchain', name: 'Word Chain', counts: [2, 4],
+  id: 'wordchain', name: 'Word Chain', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 110 76"><g font-size="25" font-weight="800" text-anchor="middle" font-family="ui-rounded,system-ui,sans-serif" fill="#fff"><rect x="4" y="6" width="46" height="34" rx="10" fill="#d32f3f"/><text x="27" y="32">CAT</text><rect x="58" y="36" width="46" height="34" rx="10" fill="#2360cf"/><text x="81" y="62">TEA</text></g><path d="M56 18h12c8 0 13 4 13 11M74 22l7 8 7-8" fill="none" stroke="#22265c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   rules: [
     'Say a word that starts with the big letter.',
@@ -26,9 +26,12 @@ App.register({
     const bar = h('i');
     const clock = h('div.track.time', null, bar);
     const keys = h('div.keys', null, [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => h('button', { type: 'button', onclick: () => next(c) }, c)));
-    const wrong = h('button.primary', { type: 'button', onclick: reject });
+    const wrong = h('button.primary.still', { type: 'button', onclick: reject });
     const ask = h('p.center', { style: 'font-weight:700' });
-    const live = h('div.stack', null, h('div.panel', null, ask, big, clock), h('p.on-color', null, 'Said it? Tap the last letter of your word.'), keys, wrong);
+    const heard = h('p.heard', { role: 'status' }), how = h('p.on-color', null, 'Said it? Tap the last letter of your word.');
+    const used = new Set(); // the computer's own words
+    let go = 0; // counts the goes, so an old thought is dropped
+    const live = h('div.stack', null, h('div.panel', null, heard, ask, big, clock), how, keys, wrong);
 
     const alive = (i) => lives[i] > 0;
     const after = (i) => { do { i = (i + 1) % ctx.count; } while (!alive(i)); return i; };
@@ -36,18 +39,31 @@ App.register({
 
     function wait(title, text) {
       clearInterval(tick);
-      const p = ctx.players[turn];
+      go++;
+      const p = ctx.players[turn], begin = () => { Sound.tap(); prev = null; heard.textContent = ''; run(); };
       ctx.turn(turn);
       ctx.status(title);
       ctx.stage.replaceChildren(
         h('div.panel', null, text && h('p.center', { style: 'font-weight:600;margin-bottom:8px' }, text), h('p.center', { style: 'font-weight:700' }, `${p.name}, your letter is`), h('p.chain-letter', null, letter)),
-        h('button.primary', { type: 'button', onclick: () => { Sound.tap(); prev = null; run(); } }, 'Start the clock'));
+        ...(p.bot ? [] : [h('button.primary', { type: 'button', onclick: begin }, 'Start the clock')]));
+      ctx.bot(turn, begin, 1900);
     }
     function run() {
       const p = ctx.players[turn];
       ctx.turn(turn);
-      ctx.status(`${p.name}'s turn`);
-      ask.textContent = `Say ${what} that starts with`;
+      ctx.ask(turn, `${p.name}'s turn`);
+      ask.textContent = p.bot ? `${p.name} needs ${what} that starts with` : `Say ${what} that starts with`;
+      how.textContent = p.bot ? 'The computer is thinking.' : 'Said it? Tap the last letter of your word.';
+      keys.hidden = p.bot;
+      const mine = ++go;
+      ctx.bot(turn, (skill) => {
+        if (mine !== go || over) return;
+        const word = Math.random() < [0.2, 0.08, 0.02][skill] ? null : Bots.word(ctx.opts.topic, letter, used);
+        if (!word) return lose(turn, letter, `${p.name} cannot think of a word!`);
+        used.add(word);
+        heard.textContent = `${p.name} says ${Bots.nice(word)}`;
+        next(word[word.length - 1]);
+      }, Math.min(ctx.opts.time * 600, 1600 + rand(2200)));
       big.textContent = letter;
       wrong.hidden = prev === null;
       if (prev !== null) wrong.textContent = `Wrong word by ${ctx.players[prev].name}`;
@@ -73,12 +89,14 @@ App.register({
       prev = turn;
       from = letter;
       letter = c;
+      if (!ctx.players[prev].bot) heard.textContent = '';
       turn = after(turn);
       run();
     }
     function reject() { if (prev !== null) { said--; lose(prev, from, 'Wrong word!'); } }
     function lose(i, use, why) {
       clearInterval(tick);
+      go++;
       Sound.bad();
       lives[i]--;
       letter = use;

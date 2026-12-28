@@ -4,7 +4,7 @@
   const LETTERS = 'ABCDEFGHIJKLMNOPRSTW';
   const clean = (t) => t.trim().toLowerCase().replace(/\s+/g, ' ');
   App.register({
-    id: 'npat', name: 'Name Place Animal Thing', counts: [2, 4],
+    id: 'npat', name: 'Name Place Animal Thing', counts: [2, 4], computer: true,
     icon: '<svg viewBox="0 0 110 76"><rect x="6" y="6" width="98" height="64" rx="8" fill="#fff" stroke="#22265c" stroke-width="4"/><path d="M42 6v64M42 24h62M42 40h62M42 55h62" stroke="#22265c" stroke-width="2.5"/><text x="24" y="50" font-size="38" font-weight="800" text-anchor="middle" fill="#d32f3f" font-family="ui-rounded,system-ui,sans-serif">A</text><g stroke-width="4" stroke-linecap="round"><path d="M51 15h30" stroke="#d32f3f"/><path d="M51 32h40" stroke="#2360cf"/><path d="M51 48h24" stroke="#0f7f55"/><path d="M51 63h34" stroke="#8238bd"/></g></svg>',
     rules: [
       'Each player gets the same letter, one after the other. Keep it secret when you pass the phone.',
@@ -35,6 +35,14 @@
         function write(k) {
           if (k === ctx.count) return check();
           const i = (first + k) % ctx.count;
+          if (ctx.players[i].bot) { // easier levels leave more gaps
+            const lists = Bots.words();
+            answers[i] = ['names', 'places', 'animals', 'things'].map((t) => {
+              const fits = lists[t].filter((w) => w[0] === letter);
+              return fits.length && Math.random() < [0.55, 0.8, 0.97][ctx.match.skill] ? Bots.nice(Bots.pick(fits)) : '';
+            });
+            return write(k + 1);
+          }
           ctx.pass(i, `You have ${ctx.opts.time} seconds. The clock starts when you tap.`, () => {
             const end = Date.now() + ctx.opts.time * 1000;
             const clock = h('span.clock', { role: 'timer' });

@@ -224,7 +224,7 @@ function buildGolf(T) {
 }
 
 App.register({
-  id: 'golf', name: 'Mini Golf', counts: [2, 4],
+  id: 'golf', name: 'Mini Golf', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><ellipse cx="50" cy="60" rx="46" ry="14" fill="#0f7f55"/><ellipse cx="62" cy="58" rx="10" ry="4" fill="#22265c"/><path d="M62 58V8" stroke="#22265c" stroke-width="4" stroke-linecap="round"/><path d="M62 8l26 10-26 10z" fill="#d32f3f"/><circle cx="26" cy="56" r="8" fill="#fff" stroke="#22265c" stroke-width="3"/></svg>',
   rules: [
     'Pull back anywhere on the grass and let go to hit the ball.',
@@ -298,7 +298,22 @@ function playGolf(ctx, T, view) {
     return true;
   };
 
-  const say = () => ctx.status(`${ctx.players[who()].name}, shot ${shots + 1}`);
+  const say = () => { ctx.ask(who(), `${ctx.players[who()].name}, shot ${shots + 1}`); ctx.bot(who(), robot, 900); };
+  /** The computer rolls many shots in its head, then plays the best one with its own small mistakes. */
+  function robot(skill) {
+    const hole = course[n], map = Bots.golfMap(hole), WAIT = 1.8; // where a gate moves, the ball is hit exactly this much later
+    const from = clock;
+    Bots.search(ctx, Bots.golfShots(hole, ball, skill), (s) => Bots.golfScore(hole, ball, from + WAIT, map, s), (best) => {
+      const off = Bots.MISS.golf[skill], a = Math.atan2(best.uy, best.ux) + Bots.miss(off), power = Math.max(0.05, Math.min(1, best.power * (1 + Bots.miss(off)))), ux = Math.cos(a), uy = Math.sin(a);
+      let at = from + WAIT - 0.11;
+      while (hole.gate && at < clock + 0.8) at += hole.gate.time; // too late for this swing of the gate, so take the next
+      hit = null;
+      ctx.glide(750, (f) => { aim = { id: 'computer', ux, uy, power: power * f }; }, function ready() {
+        if (hole.gate && clock < at) return ctx.later(ready, 16);
+        letGo();
+      });
+    });
+  }
   function begin() {
     const hole = course[n];
     ball = { x: hole.ball[0], y: hole.ball[1], vx: 0, vy: 0 }; last = null; hit = null; sink = 0;
@@ -328,13 +343,16 @@ function playGolf(ctx, T, view) {
   });
   el.addEventListener('pointerup', (e) => {
     if (!aim || e.pointerId !== aim.id) return;
+    letGo();
+  });
+  function letGo() {
     const a = aim;
     aim = null;
     if (!a.power || mode !== 'aim') return;
     mode = 'swing'; face = [a.ux, a.uy];
     ctx.status('');
     hit = { ...a, t: 0, back: Math.max(0.12, swing), done: false };
-  });
+  }
   el.addEventListener('pointercancel', () => { aim = null; });
   function strike(a) {
     last = { ...ball };

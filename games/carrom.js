@@ -228,7 +228,7 @@ function buildCarrom(T) {
 }
 
 App.register({
-  id: 'carrom', name: 'Carrom', counts: [2, 4], teams: true,
+  id: 'carrom', name: 'Carrom', counts: [2, 4], computer: true, teams: true,
   icon: '<svg viewBox="0 0 76 76"><rect x="3" y="3" width="70" height="70" rx="8" fill="#f6dca6" stroke="#22265c" stroke-width="6"/><g fill="#22265c"><circle cx="12" cy="12" r="5"/><circle cx="64" cy="12" r="5"/><circle cx="12" cy="64" r="5"/><circle cx="64" cy="64" r="5"/></g><g stroke="#22265c" stroke-width="2"><circle cx="38" cy="30" r="6" fill="#d32f3f"/><circle cx="26" cy="34" r="6" fill="#fff"/><circle cx="50" cy="24" r="6" fill="#22265c"/><circle cx="48" cy="38" r="6" fill="#fff"/><circle cx="33" cy="19" r="6" fill="#22265c"/><circle cx="38" cy="57" r="7.5" fill="#ffb81c"/></g></svg>',
   rules: [
     'Slide the striker along your line. Then pull back on the board and let go to shoot.',
@@ -411,6 +411,9 @@ function playCarrom(ctx, T, view) {
   });
   el.addEventListener('pointerup', (e) => {
     if (!aim || e.pointerId !== aim.id) return;
+    letGo();
+  });
+  function letGo() {
     const a = aim;
     aim = null;
     if (a.power <= 0.02) return;
@@ -419,7 +422,17 @@ function playCarrom(ctx, T, view) {
     mode = 'flick'; flick = { ...a, from: finger, t: 0, done: false };
     slide.classList.add('off');
     view.wake();
-  });
+  }
+  /** The computer tries shots on a copy of the board, then plays the best one with its own small mistakes. */
+  function robot(skill) {
+    const me = team(turn), kinds = [me ? 'dark' : 'light', ...(st.queen === 'board' && st.left[me] < 9 ? ['queen'] : [])];
+    Bots.search(ctx, Bots.carromShots(bodies, kinds, skill), (s) => Bots.carromScore(bodies, st, me, s, skill), (best) => {
+      const x0 = striker.x, a = Math.atan2(best.uy, best.ux) + Bots.miss(Bots.MISS.carrom[skill]), ux = Math.cos(a), uy = Math.min(-0.05, Math.sin(a));
+      ctx.glide(450, (f) => setX(x0 + (best.x - x0) * f), () => {
+        ctx.glide(650, (f) => { aim = { id: 'computer', ux, uy, power: best.power * f }; view.wake(); }, () => ctx.later(letGo, 180));
+      });
+    });
+  }
   el.addEventListener('pointercancel', () => { aim = null; });
 
   function launch({ ux, uy, power }) {
@@ -477,10 +490,11 @@ function playCarrom(ctx, T, view) {
     view.arm.paint(Body3D.sleeve(ctx.players[turn].hex, 0.72));
     ctx.turn(turn);
     const mine = team(turn) === 0 ? 'white' : 'dark';
-    ctx.status(msg || `${ctx.players[turn].name}, pocket the ${mine} coins`);
+    if (msg) ctx.status(msg); else ctx.ask(turn, `${ctx.players[turn].name}, pocket the ${mine} coins`);
     setX(S / 2);
     settleStriker();
     view.wake();
+    ctx.bot(turn, robot, 500);
   }
   showScores();
   ready();

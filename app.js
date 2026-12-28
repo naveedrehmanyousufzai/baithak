@@ -193,14 +193,14 @@ const App = {
     this.offlineEl = h(installed ? 'div.offline' : 'div.offline.first', { role: 'status' });
     this.show(h('main.home', null,
       h('header.home-head', null,
-        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 to 4 friends.'), Brand.line()),
+        h('img.home-icon', { src: 'icons/icon-192.png', alt: '', width: 84, height: 84 }), h('div', null, h('h1', null, 'Baithak'), h('p.tagline', null, 'Khelo • Hanso • Jeeto'), h('p.tagline-ur', { lang: 'ur', dir: 'rtl' }, 'کھیلو ہنسو جیتو'), h('p', null, 'One phone. Play with friends or against the computer.'), Brand.line()),
         sound),
       !installed && this.offlineEl,
       GROUPS.map(([title, ids]) => h('section', null, h('h2', null, title),
         h('div.tiles', null, ids.map((id) => this.games.find((g) => g.id === id)).filter(Boolean).map((g) => h('button.tile', { type: 'button', onclick: () => { Sound.tap(); this.setup(g); } },
           h('span.tile-art', { html: g.icon }),
           h('span.tile-name', null, g.name),
-          h('span.tile-count', null, (g.counts.length > 2 ? '2 to 4' : g.counts.join(' or ')) + ' players')))))),
+          h('span.tile-count', null, (g.computer ? '1 to ' + g.counts[g.counts.length - 1] : g.counts.join(' or ')) + ' players')))))),
       installed && this.offlineEl,
       Brand.line(true)));
     this.paintOffline();
@@ -211,13 +211,17 @@ const App = {
     this.color('#ffb81c');
     const saved = store.get('setup.' + game.id, {});
     let count = game.counts.includes(saved.count) ? saved.count : game.counts[0];
+    // Who plays: friends only, or also the computer. The choice is kept for the next game too.
+    const rival = { on: false, skill: 1, people: 1, ...store.get('rival', {}) };
+    const seats = () => this.seats(game, count, opts, rival);
     const opts = {};
     for (const o of game.options || []) {
       opts[o.key] = o.choices.some((c) => c[0] === saved[o.key]) ? saved[o.key] : o.def;
     }
     const namesBox = h('div.names');
     const paintNames = () => {
-      namesBox.replaceChildren(...Array.from({ length: count }, (_, i) => h('label.name-field', { style: `--c:${COLORS[i].hex}` },
+      const people = seats().flatMap((bot, i) => (bot ? [] : [i])), bots = count - people.length;
+      namesBox.replaceChildren(...people.map((seat, i) => h('label.name-field', { style: `--c:${COLORS[seat].hex}` },
         h('span.dot', null, String(i + 1)),
         h('input', {
           type: 'text', maxLength: 12, value: this.names[i], placeholder: `Player ${i + 1}`,
@@ -226,7 +230,9 @@ const App = {
           oninput: (e) => { this.names[i] = e.target.value; store.set('names', this.names); },
           onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
         }))));
-      if (count === 4 && (game.teams === true || opts[game.teams] === true)) namesBox.append(h('p.note', null, 'Teams: 1 and 3 against 2 and 4.'));
+      if (!this.inTeams(game, count, opts)) return;
+      namesBox.append(h('p.note', null, !bots ? 'Teams: 1 and 3 against 2 and 4.'
+        : ['', 'Your partner is a computer. You play against two computers.', 'You two are partners against two computers.', 'Teams: 1 and 3 against 2 and a computer.'][people.length]));
     };
     const segment = (label, choices, get, set) => {
       const row = h('div.segment', { role: 'group', 'aria-label': label });
@@ -239,7 +245,17 @@ const App = {
     };
     // An option can depend on the number of players, as teams need four.
     const choices = (game.options || []).map((o) => ({ o, el: segment(o.label, o.choices, () => opts[o.key], (v) => { opts[o.key] = v; repaint(); }) }));
-    const repaint = () => { paintNames(); choices.forEach(({ o, el }) => { el.hidden = !!o.only && o.only !== count; }); };
+    // Who to play against. Three games need people only: somebody has to act, draw or listen.
+    const keep = () => { store.set('rival', rival); repaint(); };
+    const against = game.computer && segment('Play against', [[false, 'Friends'], [true, 'Computer']], () => rival.on, (v) => { rival.on = v; keep(); });
+    const level = game.computer && segment('Computer level', [[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], () => rival.skill, (v) => { rival.skill = v; keep(); });
+    const people = game.computer ? game.counts.filter((c) => c > 2).map((c) => [c, segment('How many of you?', Array.from({ length: c - 1 }, (_, i) => [i + 1, String(i + 1)]), () => Math.min(rival.people, c - 1), (v) => { rival.people = v; keep(); })]) : [];
+    const repaint = () => {
+      paintNames();
+      choices.forEach(({ o, el }) => { el.hidden = !!o.only && o.only !== count; });
+      if (level) level.hidden = !rival.on || game.computer === 'luck';
+      people.forEach(([c, el]) => { el.hidden = !rival.on || c !== count; });
+    };
     repaint();
     this.show(h('main.setup', null,
       h('header.bar', null,
@@ -247,7 +263,10 @@ const App = {
         h('h2', null, game.name)),
       h('div.setup-art', { html: game.icon }),
       h('ol.rules', null, game.rules.map((r) => h('li', null, r))),
+      against || h('p.note', null, 'This one needs friends, so the computer cannot play it.'),
+      level,
       game.counts.length > 1 && segment('Players', game.counts.map((c) => [c, String(c)]), () => count, (v) => { count = v; repaint(); }),
+      people.map(([, el]) => el),
       h('div.field', null, h('h3', null, 'Names'), namesBox),
       choices.map((c) => c.el),
       h('button.primary', {
@@ -255,15 +274,24 @@ const App = {
         onclick: () => {
           store.set('setup.' + game.id, { count, ...opts });
           Sound.good();
-          this.play(game, { count, opts, wins: Array(count).fill(0), round: 0 });
+          this.play(game, { count, opts, bots: seats(), skill: rival.skill, wins: Array(count).fill(0), round: 0 });
         },
       }, 'Start'),
       Brand.line()));
   },
 
+  inTeams: (game, count, opts) => count === 4 && (game.teams === true || opts[game.teams] === true),
+  /** Which places the computer takes, as a list of true and false. People come first, but two people in a team game are partners. */
+  seats(game, count, opts, rival) {
+    const people = game.computer && rival.on ? Math.min(rival.people, count - 1) : count;
+    return Array.from({ length: count }, (_, i) => (people === 2 && this.inTeams(game, count, opts) ? i % 2 === 1 : i >= people));
+  },
+
   /* ---------- Playing ---------- */
   play(game, match) {
-    const players = Array.from({ length: match.count }, (_, i) => ({ i, name: this.playerName(i), ...COLORS[i] }));
+    const bots = match.bots || [], many = bots.filter(Boolean).length > 1, crowd = match.count - bots.filter(Boolean).length > 1;
+    let people = 0, machines = 0;
+    const players = Array.from({ length: match.count }, (_, i) => ({ i, bot: !!bots[i], name: bots[i] ? (many ? `Computer ${++machines}` : 'Computer') : this.playerName(people++), ...COLORS[i] }));
     const chips = players.map((p) => h('div.chip', { style: `--c:${p.hex}` },
       h('span.chip-name', null, p.name), h('span.chip-score', null, '0')));
     const status = h('p.status', { role: 'status' });
@@ -294,6 +322,27 @@ const App = {
       turn: (i) => {
         this.color(i == null ? '#22265c' : players[i].hex);
         chips.forEach((c, k) => c.classList.toggle('active', k === i));
+        stage.classList.toggle('locked', i != null && players[i].bot); // nobody can touch the computer's turn
+      },
+      /** True when some friends share the phone, so secrets have to be hidden from each other. */
+      crowd,
+      /** What to say when it is this player's turn. */
+      ask: (i, text) => ctx.status(players[i].bot ? `${players[i].name} is playing` : text),
+      /** If the computer has this place, let it play after a moment: fn(skill). */
+      bot: (i, fn, ms = 700 + rand(400)) => {
+        if (!players[i].bot) return false;
+        ctx.later(() => fn(match.skill), ms);
+        return true;
+      },
+      /** Move something smoothly: step(0 to 1), then done. */
+      glide: (ms, step, done) => {
+        const from = Date.now();
+        const go = () => {
+          const f = Math.min(1, (Date.now() - from) / ms);
+          step(f * f * (3 - 2 * f));
+          if (f < 1) ctx.later(go, 16); else done();
+        };
+        go();
       },
       status: (text) => { status.textContent = text; },
       scores: (list) => list.forEach((v, i) => { chips[i].lastChild.textContent = String(v); }),
@@ -301,6 +350,7 @@ const App = {
       pass: (i, note, then) => {
         const p = players[i];
         ctx.turn(i);
+        if (!crowd) return then(); // alone with the computer there is nobody to hide from
         const cover = h('div.cover', { style: `--c:${p.hex}`, role: 'dialog', 'aria-modal': 'true' },
           h('p.cover-small', null, 'Pass the phone to'),
           h('p.cover-name', null, p.name),

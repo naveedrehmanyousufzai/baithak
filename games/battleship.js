@@ -161,7 +161,7 @@
   }
 
   App.register({
-    id: 'battleship', name: 'Battleship', counts: [2],
+    id: 'battleship', name: 'Battleship', counts: [2], computer: true,
     icon: '<svg viewBox="0 0 110 76"><path d="M4 60c9 7 17 7 26 0 9 7 17 7 26 0 9 7 17 7 26 0 8 6 15 7 24 1v15H4z" fill="#2360cf"/><path d="M12 40h84l-12 20c-9 6-17 6-26 0-9 6-17 6-26 0-3 2-5 4-8 4z" fill="#22265c"/><path d="M34 40V26h32v14M44 26V12h12v14" fill="#d32f3f"/><path d="M66 32h22" stroke="#22265c" stroke-width="5" stroke-linecap="round"/></svg>',
     rules: [
       'The phone hides five ships for each player. Nobody can see them, so you can both watch the screen.',
@@ -294,9 +294,10 @@
     function begin() {
       busy = false;
       ctx.turn(turn);
-      ctx.status(`${ctx.players[turn].name}, tap to fire`);
+      ctx.ask(turn, `${ctx.players[turn].name}, tap to fire`);
       board();
       view.wake();
+      robot();
     }
 
     /* Touch a square and let go */
@@ -317,6 +318,15 @@
       busy = true;
       shot = { x, y, t: -0.16 }; // a moment for the turret to turn
       ctx.status('');
+    }
+    /** The computer picks a square the same way a person has to: it only knows its own shots. */
+    function robot() {
+      ctx.bot(turn, (skill) => {
+        const { fleet, shots } = targets[turn], sunk = fleet.filter((b) => b.hits === b.len);
+        const [x, y] = Bots.sea(N, shots, new Set(sunk.flatMap((b) => cellsOf(b).map(String))), fleet.filter((b) => b.hits < b.len).map((b) => b.len), skill);
+        press = { x, y };
+        ctx.later(() => { press = null; shoot(x, y); }, 550);
+      }, 500);
     }
     function land(x, y) {
       const { fleet, shots } = targets[turn], pan = X(x) / 6;
@@ -343,8 +353,8 @@
         ctx.finish({ winners: [turn], note: `${shots.size} shots fired.`, delay: 2600 });
         return;
       }
-      ctx.status(sunk ? 'You sank a ship! Fire again' : 'Hit! Fire again');
-      ctx.later(() => { busy = false; }, 350);
+      ctx.status(ctx.players[turn].bot ? (sunk ? 'The computer sank a ship!' : 'Hit!') : sunk ? 'You sank a ship! Fire again' : 'Hit! Fire again');
+      ctx.later(() => { busy = false; robot(); }, 350);
     }
     begin();
     // Used by the automatic tests only.

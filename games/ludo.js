@@ -208,7 +208,7 @@ function buildLudo(T) {
 }
 
 App.register({
-  id: 'ludo', name: 'Ludo', counts: [2, 3, 4], teams: 'teams',
+  id: 'ludo', name: 'Ludo', counts: [2, 3, 4], computer: true, teams: 'teams',
   icon: '<svg viewBox="0 0 76 76"><rect x="3" y="3" width="70" height="70" rx="8" fill="#fff" stroke="#22265c" stroke-width="4"/><path d="M5 5h26v26H5z" fill="#2360cf"/><path d="M45 5h26v26H45z" fill="#0f7f55"/><path d="M5 45h26v26H5z" fill="#d32f3f"/><path d="M45 45h26v26H45z" fill="#8238bd"/><g fill="#fff"><circle cx="18" cy="18" r="8"/><circle cx="58" cy="18" r="8"/><circle cx="18" cy="58" r="8"/><circle cx="58" cy="58" r="8"/></g><path d="M31 31h14v14H31zM31 31l14 14M45 31L31 45" fill="none" stroke="#22265c" stroke-width="3"/></svg>',
   rules: [
     'Tap to roll the dice. Then tap the piece you want to move.',
@@ -403,7 +403,14 @@ function playLudo(ctx, T, view) {
     manyDice = new Set(open.map(([n]) => n)).size > 1;
     const best = Math.max(...open.map(([n]) => n));
     choose(left().find((d) => d.n === best));
-    if (open.length === 1) go(open[0][1]);
+    if (open.length === 1) return go(open[0][1]);
+    if (ctx.players[turn].bot) ctx.status(`${ctx.players[turn].name} is thinking`);
+    ctx.bot(turn, (skill) => {
+      const [n, k] = Bots.ludo(st, who, nums, skill);
+      if (n !== chosen.n) choose(left().find((d) => d.n === n));
+      ctx.status(`${n}`);
+      go(k);
+    }, 750);
   }
   function choose(d) {
     chosen = d; roll = d.n; can = L.moves(st, who, roll); mode = 'pick';
@@ -450,8 +457,9 @@ function playLudo(ctx, T, view) {
     mode = 'roll'; who = L.plays(st, turn);
     view.mat.material.color.set(ctx.players[turn].hex);
     ctx.turn(turn);
-    ctx.status(text ? `${ctx.players[turn].name}: ${text}` : `${ctx.players[turn].name}, tap to roll`);
+    if (text) ctx.status(`${ctx.players[turn].name}: ${text}`); else ctx.ask(turn, `${ctx.players[turn].name}, tap to roll`);
     view.wake();
+    ctx.bot(turn, () => throwDice(), 650);
   }
   function showScores() { ctx.scores(ctx.players.map((p) => `${st.at[p.i].filter((a) => a === L.HOME).length}/${K}`)); }
   showScores();

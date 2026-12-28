@@ -185,7 +185,7 @@ function buildArchery(T) {
 }
 
 App.register({
-  id: 'archery', name: 'Archery', counts: [2, 4],
+  id: 'archery', name: 'Archery', counts: [2, 4], computer: true,
   icon: '<svg viewBox="0 0 100 76"><circle cx="38" cy="38" r="33" fill="#fff" stroke="#22265c" stroke-width="3"/><circle cx="38" cy="38" r="26" fill="#2360cf"/><circle cx="38" cy="38" r="18" fill="#d32f3f"/><circle cx="38" cy="38" r="9" fill="#ffb81c"/><path d="M39 38h42" stroke="#22265c" stroke-width="4.5" stroke-linecap="round"/><path d="M78 38l8-9h10l-6 9 6 9H86z" fill="#0f7f55"/></svg>',
   rules: [
     'Touch the field and pull down to draw the bow. Pull further to aim higher.',
@@ -276,7 +276,15 @@ function playArchery(ctx, T, view) {
   });
   el.addEventListener('pointercancel', () => { pull = null; });
   el.addEventListener('pointerup', (e) => {
-    if (pull?.id !== e.pointerId) return;
+    if (pull?.id === e.pointerId) letGo();
+  });
+  function robot(skill) {
+    const off = Bots.MISS.archery[skill], dx = (wind[k] * 5 + Bots.miss(off)) / 1.15, dy = Math.max(30, (130 + Bots.miss(off)) / 1.15);
+    pull = { id: 'computer', x: 0, y: 0, dx: 0, dy: 0, t: clock, creak: true };
+    Sfx.play('creak', 0.35);
+    ctx.glide(1000, (f) => { pull.dx = dx * f; pull.dy = dy * f; }, () => ctx.later(letGo, 250 + rand(350)));
+  }
+  function letGo() {
     const [x, y] = aim(), ok = pull.dy > 12;
     pull = null;
     if (!ok) return;
@@ -291,7 +299,7 @@ function playArchery(ctx, T, view) {
     ctx.status('');
     Sfx.play('bow', 0.8); ctx.later(() => Sfx.play('fly', 0.35), 60);
     view.wake();
-  });
+  }
 
   function land(f) {
     const p = f.points;
@@ -322,7 +330,8 @@ function playArchery(ctx, T, view) {
     view.dress(ctx.players[who()].hex);
     air.set(0.12 + Math.abs(wind[k]) * 0.035, 0.9 + Math.abs(wind[k]) * 0.03);
     ctx.turn(who()); ctx.scores(pts);
-    ctx.status(`${ctx.players[who()].name}, pull down and let go`);
+    ctx.ask(who(), `${ctx.players[who()].name}, pull down and let go`);
+    ctx.bot(who(), robot, 900);
     note.textContent = `Arrow ${k + 1} of ${N}. Wind ${Math.abs(wind[k])}, blowing ${wind[k] > 0 ? 'right' : 'left'}.`;
     view.wake();
   }
