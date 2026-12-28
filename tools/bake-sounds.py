@@ -91,6 +91,9 @@ for i in range(3): save(f'clack{i+1}', mix((S(W + f'light_00{i}', 3.4, lo=700), 
 save('cushion', mix((S(W + 'light_003', 1.6), 1), (S(R + 'bookPlace3', 1.2, hi=2500), .5)))
 save('pocket', mix((S(W + 'medium_002', 1.3), 1), (S(C + 'chip-lay-3', .8), .6, .02), (S(R + 'dropLeather', 1.2), .5, .04), (S(C + 'die-throw-1', 1.4), .3, .13)))
 sl = np.concatenate([S(C + 'card-slide-8', .9, .1, .4), S(C + 'card-slide-7', .9, .1, .4), S(C + 'card-slide-8', .85, .12, .4)]); save('slide', loop(even(band(np.tile(sl, 3), 500, 6500), .1), .3), .6)
+# --- ludo
+save('dice1', S(C + 'dice-throw-1', .92)); save('dice2', S(C + 'dice-throw-2', .9))
+save('place', mix((S(W + 'light_001', 1.9), 1), (S(C + 'chip-lay-3', .95), .5)), .7)
 # --- battleship
 save('cannon', mix((S('sci-fi-sounds/lowFrequency_explosion_001', 1), 1), (S(O + 'gunshot-3', .55, 0, .8, fade=.5), .75), (S('035', .9), .5)))
 save('blast', mix((S('034', .85), .9), (S('sci-fi-sounds/lowFrequency_explosion_000', .9), 1), (S('033', .8), .6, .05), (S('sci-fi-sounds/explosionCrunch_002', .8), .3, .1), (S(O + 'car_crash-1', 1, 0, 1.2, fade=.6), .25, .06)))

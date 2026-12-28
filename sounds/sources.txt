@@ -13,6 +13,8 @@ sounds/casino-audio/chip-lay-3.mp3
 sounds/casino-audio/chips-collide-1.mp3
 sounds/casino-audio/chips-collide-2.mp3
 sounds/casino-audio/chips-collide-3.mp3
+sounds/casino-audio/dice-throw-1.mp3
+sounds/casino-audio/dice-throw-2.mp3
 sounds/casino-audio/die-throw-1.mp3
 sounds/freesound/generator-1.mp3
 sounds/freesound/traffic-1.mp3

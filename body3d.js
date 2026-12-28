@@ -87,10 +87,11 @@ const Body3D = {
     const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
     return (t) => (t < cut ? c.map((v) => v * (t > cut - 0.05 ? 0.75 : 1)) : this.SKIN);
   },
-  arm(T, hex, cut = 0.42, size = 1) {
+  /** long: stretches the arm without making it thicker, for reaching over a big board. */
+  arm(T, hex, cut = 0.42, size = 1, long = 1) {
     const g = (t, m, s) => Math.exp(-(((t - m) / s) ** 2));
     return this.limb(T, {
-      a: 0.31 * size, b: 0.27 * size, color: this.sleeve(hex, cut),
+      a: 0.31 * size * long, b: 0.27 * size * long, color: this.sleeve(hex, cut),
       radius: (t) => size * ((t < cut ? 0.013 : 0) + 0.029 + 0.022 * g(t, 0.12, 0.28) + 0.012 * g(t, 0.64, 0.13) - 0.004 * g(t, 0.96, 0.1)),
     });
   },

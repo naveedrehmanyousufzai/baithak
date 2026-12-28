@@ -179,21 +179,11 @@ function buildCarrom(T) {
   }
 
   /* Frame: rosewood with rounded edges */
-  const rose = S.wood([112, 46, 30], { gloss: 0.35, coat: 1 }), FW = 0.62, FH = 0.34;
-  const edge = new T.Shape(), rr = 0.09;
-  edge.moveTo(0, -0.28); edge.lineTo(0, FH - rr); edge.quadraticCurveTo(0, FH, rr, FH); edge.lineTo(FW - rr, FH); edge.quadraticCurveTo(FW, FH, FW, FH - rr); edge.lineTo(FW, -0.28); edge.closePath();
-  const pts = edge.getPoints(8), L = H + FW, pos = [], uv = [], idx = [];
-  pts.forEach((q, i) => { for (const s of [-1, 1]) { pos.push(s * (H + q.x), q.y, H + q.x); uv.push(s * 0.5 + 0.5, i / pts.length * 1.6); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } });
-  const rail = new T.BufferGeometry();
-  rail.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rail.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); rail.setIndex(idx); rail.computeVertexNormals();
-  rose.side = T.DoubleSide;
-  for (let q = 0; q < 4; q++) add(rail, rose).rotation.y = q * Math.PI / 2;
+  const rose = S.wood([112, 46, 30], { gloss: 0.35, coat: 1 }), FW = 0.62, FH = 0.34, L = H + FW;
+  table.add(S.frame(rose, H, FW, FH));
 
   /* The table under it: dark cloth */
-  const cloth = new T.MeshStandardMaterial({
-    map: S.texture(S.pixels(256, 256, (x, y) => { const w = 0.75 + 0.25 * Math.sin(x * 1.57) * Math.sin(y * 1.57), n = Noise.fbm(x / 40, y / 40, 6, 6, 3), v = w * (0.7 + n * 0.6); return [38 * v, 62 * v, 70 * v]; }), true, [9, 9]), roughness: 0.95,
-  });
-  const under = add(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), cloth, 0, -0.3, 0, scene); under.castShadow = false;
+  const under = add(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), S.cloth([38, 62, 70], 9), 0, -0.3, 0, scene); under.castShadow = false;
 
   /* Coins and striker, turned on a lathe */
   const lathe = (r, h, grooves) => {

@@ -2,7 +2,7 @@
 /* Sound effects mixed from real recordings (sounds/, see sounds/CREDITS.md).
    Each place has its own echo, and repeated hits are never quite the same. */
 const Sfx = (() => {
-  const TAKES = { pin: 3, crash: 2, thunk: 3, straw: 2, bounce: 3, rim: 2, clack: 3 }; // sounds with several takes
+  const TAKES = { pin: 3, crash: 2, thunk: 3, straw: 2, bounce: 3, rim: 2, clack: 3, dice: 2 }; // sounds with several takes
   const LOOPS = new Set(['roll', 'slide', 'sea', 'wind']);
   const ROOMS = { alley: [1.3, 0.5, 3200], pub: [0.5, 0.3, 2600], gym: [1.9, 0.6, 2800], room: [0.4, 0.12, 3000], open: [0.8, 0.08, 1500] }; // seconds, amount, brightness
   const EVERYWHERE = ['tap', 'good', 'bad', 'win', 'clack'];

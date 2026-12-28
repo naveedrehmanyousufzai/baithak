@@ -80,11 +80,12 @@ main {
 .game .bar h2 { color: #fff; text-align: center; }
 .chips { display: grid; gap: 6px; margin-top: 12px; }
 .chips.n2 { grid-template-columns: repeat(2, 1fr); }
+.chips.n3 { grid-template-columns: repeat(3, 1fr); }
 .chips.n4 { grid-template-columns: repeat(4, 1fr); }
 .chip { background: rgb(0 0 0 / .2); color: #fff; border-radius: 14px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; min-width: 0; }
-.chips.n4 .chip { flex-direction: column; gap: 0; padding: 6px 4px; }
+.chips.n3 .chip, .chips.n4 .chip { flex-direction: column; gap: 0; padding: 6px 4px; }
 .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: 15px; }
-.chips.n4 .chip-name { font-size: 13px; }
+.chips.n3 .chip-name, .chips.n4 .chip-name { font-size: 13px; }
 .chip-score { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .chip.active { background: #fff; color: var(--c); }
 .status { color: #fff; font-size: 19px; font-weight: 700; text-align: center; min-height: 52px; display: grid; place-items: center; padding: 6px 4px; line-height: 1.25; text-wrap: balance; }
@@ -212,6 +213,7 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 .view3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .view3d::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 45%, transparent 55%, rgb(4 3 14 / .5)); }
 .lane { height: min(60vh, 560px); }
+.ludo { height: min(61vh, 580px); }
 .table3d { height: min(52vh, 470px); }
 .outdoors, .court, .sea3d { height: min(62vh, 560px); }
 .dartroom { height: min(60vh, 520px); }

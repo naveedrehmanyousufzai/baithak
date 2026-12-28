@@ -134,7 +134,7 @@ function canvasStage(ctx, label, draw) {
 const disc = (g, x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 
 const GROUPS = [
-  ['Board games', ['box', 'ttt', 'carrom', 'battleship']],
+  ['Board games', ['ludo', 'carrom', 'battleship', 'box', 'ttt']],
   ['Sports', ['bookcricket', 'bowling', 'golf', 'darts', 'basketball', 'archery']],
   ['Words and guessing', ['npat', 'badshah', 'wordchain', 'hangman', 'number', 'flags', 'forehead', 'drawguess', 'twisters']],
 ];
@@ -193,14 +193,14 @@ const App = {
     this.offlineEl = h(installed ? 'div.offline' : 'div.offline.first', { role: 'status' });
     this.show(h('main.home', null,
       h('header.home-head', null,
-        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 or 4 friends.')),
+        h('div', null, h('h1', null, 'Baithak'), h('p', null, 'One phone, 2 to 4 friends.')),
         sound),
       !installed && this.offlineEl,
       GROUPS.map(([title, ids]) => h('section', null, h('h2', null, title),
         h('div.tiles', null, ids.map((id) => this.games.find((g) => g.id === id)).filter(Boolean).map((g) => h('button.tile', { type: 'button', onclick: () => { Sound.tap(); this.setup(g); } },
           h('span.tile-art', { html: g.icon }),
           h('span.tile-name', null, g.name),
-          h('span.tile-count', null, g.counts.join(' or ') + ' players')))))),
+          h('span.tile-count', null, (g.counts.length > 2 ? '2 to 4' : g.counts.join(' or ')) + ' players')))))),
       installed && this.offlineEl));
     this.paintOffline();
   },
@@ -225,7 +225,7 @@ const App = {
           oninput: (e) => { this.names[i] = e.target.value; store.set('names', this.names); },
           onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
         }))));
-      if (game.teams && count === 4) namesBox.append(h('p.note', null, 'Teams: 1 and 3 against 2 and 4.'));
+      if (count === 4 && (game.teams === true || opts[game.teams] === true)) namesBox.append(h('p.note', null, 'Teams: 1 and 3 against 2 and 4.'));
     };
     const segment = (label, choices, get, set) => {
       const row = h('div.segment', { role: 'group', 'aria-label': label });
@@ -236,16 +236,19 @@ const App = {
       paint();
       return h('div.field', null, h('h3', null, label), row);
     };
-    paintNames();
+    // An option can depend on the number of players, as teams need four.
+    const choices = (game.options || []).map((o) => ({ o, el: segment(o.label, o.choices, () => opts[o.key], (v) => { opts[o.key] = v; repaint(); }) }));
+    const repaint = () => { paintNames(); choices.forEach(({ o, el }) => { el.hidden = !!o.only && o.only !== count; }); };
+    repaint();
     this.show(h('main.setup', null,
       h('header.bar', null,
         h('button.icon-btn', { type: 'button', 'aria-label': 'Back to all games', html: ICON.back, onclick: () => this.home() }),
         h('h2', null, game.name)),
       h('div.setup-art', { html: game.icon }),
       h('ol.rules', null, game.rules.map((r) => h('li', null, r))),
-      game.counts.length > 1 && segment('Players', game.counts.map((c) => [c, String(c)]), () => count, (v) => { count = v; paintNames(); }),
+      game.counts.length > 1 && segment('Players', game.counts.map((c) => [c, String(c)]), () => count, (v) => { count = v; repaint(); }),
       h('div.field', null, h('h3', null, 'Names'), namesBox),
-      (game.options || []).map((o) => segment(o.label, o.choices, () => opts[o.key], (v) => { opts[o.key] = v; })),
+      choices.map((c) => c.el),
       h('button.primary', {
         type: 'button',
         onclick: () => {

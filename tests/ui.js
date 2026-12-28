@@ -65,6 +65,25 @@ await step('carrom',async()=>{for(const n of ['2','4']){await play3d('Carrom',[[
  await p.evaluate(()=>{const d=M.debug;d.st={left:[1,5],queen:0};d.bodies=[{kind:'light',x:80,y:80,vx:-300,vy:-300,r:19,m:1},...[0,1,2,3,4].map(i=>({kind:'dark',x:100+i*60,y:150,vx:0,vy:0,r:19,m:1}))]});
  const c=await p.locator('.view3d').boundingBox();await p.mouse.move(c.x+c.width/2,c.y+c.height*.45);await p.mouse.down();await p.mouse.move(c.x+c.width/2,c.y+c.height*.53,{steps:3});await p.mouse.up();
  assert.match(await p.locator('.sheet').innerText({timeout:15000}),/Naveed wins[\s\S]*8 points, with the Queen/)});
+await step('ludo',async()=>{
+ // The question about teams is only there with four players.
+ await open('Ludo',[['Players','3']]);assert.equal(await p.getByText('Teams of 2').isVisible(),false);
+ await btn('4').first().click();assert.equal(await p.getByText('Teams of 2').isVisible(),true);await p.getByText('Teams of 2').click();assert.equal(await p.getByText('Teams: 1 and 3').isVisible(),true);await shot('ludo-setup')});
+for(const [n,opts,wins] of [['2',[],1],['3',[],1],['4',[['Play as','Four players']],1],['4',[['Play as','Teams of 2']],2]])await step('ludo'+n+(wins===2?'teams':''),async()=>{
+  await play3d('Ludo',[['Players',n],...opts,['Pieces for each player','2, shorter']]);const c=await p.locator('.view3d').boundingBox();
+  await p.waitForFunction(()=>M.debug?.mode==='roll');await p.evaluate(()=>{const d=M.debug;d.st.at.forEach(r=>{r[0]=50;r[1]=51});d.refresh()});
+  let picks=0,rolls=0;const turns=new Set();
+  while(rolls<200){await p.waitForFunction(()=>['roll','pick'].includes(M.debug.mode)||document.querySelector('.sheet'),null,{timeout:30000});if(await p.locator('.sheet').count())break;
+   const s=await p.evaluate(()=>{const d=M.debug,k=d.can[0];return {mode:d.mode,turn:d.turn,xy:d.mode==='pick'&&d.screen(d.who,k)}});turns.add(s.turn);
+   if(s.mode==='pick'){picks++;await p.mouse.click(...s.xy);await p.waitForFunction(()=>M.debug.mode!=='pick',null,{timeout:4000})}
+   else{rolls++;if(rolls===1)await shot('ludo'+n);await p.evaluate(()=>{const d=M.debug,r=d.st.at[d.who].find(a=>a<56);d.next=r<0?6:Math.min(5,56-r)});await p.mouse.click(c.x+c.width/2,c.y+c.height*.9);await p.waitForFunction(()=>M.debug.mode!=='roll',null,{timeout:4000})}}
+  await p.locator('.sheet').waitFor();const t=await p.locator('.sheet').innerText();assert.match(t,wins===2?/ and .* win!/:/ wins!/);assert.equal(turns.size>=2,true);console.log('  ludo',n,wins===2?'teams':'','rolls',rolls,'picks',picks)});
+// Whole games from the first roll to the last, with real dice. Slow, so only when asked for by name.
+if((process.argv[3]||'').includes('ludofull'))for(const [n,opts] of [['2',[]],['4',[['Play as','Teams of 2']]]])await step('ludofull'+n,async()=>{
+ await play3d('Ludo',[['Players',n],...opts,['Pieces for each player','2, shorter'],['To come out, roll','1 or 6']]);const c=await p.locator('.view3d').boundingBox();let rolls=0;
+ for(;;){await p.waitForFunction(()=>['roll','pick'].includes(M.debug?.mode)||document.querySelector('.sheet'),null,{timeout:30000});if(await p.locator('.sheet').count())break;
+  const s=await p.evaluate(()=>{const d=M.debug;return {mode:d.mode,xy:d.mode==='pick'&&d.screen(d.who,d.can[0])}});if(s.mode==='roll')rolls++;await p.mouse.click(...(s.xy||[c.x+c.width/2,c.y+c.height*.9]));await p.waitForFunction(m=>M.debug.mode!==m,s.mode,{timeout:4000})}
+ const [at,wins]=await p.evaluate(()=>[M.debug.st.at,M.wins]);assert.equal(wins.filter(Boolean).length,n==='4'?2:1);wins.forEach((w,i)=>w&&assert(at[i].every(a=>a===56)));console.log('  rolls',rolls,'wins',wins.join())});
 await step('golf',async()=>{await play3d('Mini Golf',[['Players','2'],['Holes','3']]);const c=await p.locator('.view3d').boundingBox();let shots=0;
  while(shots<60){await p.waitForFunction(()=>M.debug.mode==='aim'||document.querySelector('.sheet'),null,{timeout:25000});if(await p.locator('.sheet').count())break;
   // try many shots in the real physics, play the best one with a real finger move

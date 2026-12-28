@@ -252,6 +252,23 @@ const Stage3D = {
       normalMap: this.texture(this.bumps(512, 256, f, 2.5), false, [1, 1]), roughness: gloss, clearcoat: coat, clearcoatRoughness: 0.25,
     });
   },
+  /** A square wooden frame with rounded edges around a board that reaches `half` from the middle. */
+  frame(mat, half, width, height, round = 0.09, down = 0.28) {
+    const T = this.T, edge = new T.Shape(), group = new T.Group();
+    edge.moveTo(0, -down); edge.lineTo(0, height - round); edge.quadraticCurveTo(0, height, round, height); edge.lineTo(width - round, height); edge.quadraticCurveTo(width, height, width, height - round); edge.lineTo(width, -down); edge.closePath();
+    const pts = edge.getPoints(8), pos = [], uv = [], idx = [];
+    pts.forEach((q, i) => { for (const s of [-1, 1]) { pos.push(s * (half + q.x), q.y, half + q.x); uv.push(s * 0.5 + 0.5, i / pts.length * 1.6); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } });
+    const rail = new T.BufferGeometry();
+    rail.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rail.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); rail.setIndex(idx); rail.computeVertexNormals();
+    mat.side = T.DoubleSide;
+    for (let q = 0; q < 4; q++) { const m = new T.Mesh(rail, mat); m.rotation.y = q * Math.PI / 2; m.castShadow = m.receiveShadow = true; group.add(m); }
+    return group;
+  },
+  /** Woven table cloth. */
+  cloth(rgb, repeat) {
+    const T = this.T;
+    return new T.MeshStandardMaterial({ map: this.texture(this.pixels(256, 256, (x, y) => { const w = 0.75 + 0.25 * Math.sin(x * 1.57) * Math.sin(y * 1.57), n = Noise.fbm(x / 40, y / 40, 6, 6, 3), v = w * (0.7 + n * 0.6); return rgb.map((c) => c * v); }), true, [repeat, repeat]), roughness: 0.95 });
+  },
   /** Moving water: two sets of ripples slide over each other. Call water.flow(seconds). */
   water(color, scale, opacity = 0.82) {
     const T = this.T, t = this.texture(this.bumps(256, 256, (x, y) => Noise.fbm(x / 32, y / 32, 8, 8, 4) + Noise.fbm(y / 64 + 3, x / 64, 4, 4, 2), 5), false, [1, 1]);
