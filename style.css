@@ -187,3 +187,31 @@ button.chit { box-shadow: 0 0 0 5px var(--sun); }
 .center { text-align: center; }
 
 @media (prefers-reduced-motion: reduce) { *, body { animation: none !important; transition: none !important; } }
+
+/* Book cricket */
+.call { color: #fff; font-size: 40px; font-weight: 800; line-height: 1.1; min-height: 44px; text-align: center; }
+.book { display: grid; grid-template-columns: 1fr 1fr; width: 100%; aspect-ratio: 3 / 2; padding: 0; touch-action: none; filter: drop-shadow(0 6px 0 rgb(0 0 0 / .22)); }
+.book .page { background: #fff; display: grid; place-items: center; font-size: 54px; font-weight: 800; color: #767a9e; font-variant-numeric: tabular-nums; }
+.book .page:first-child { border-radius: 22px 6px 6px 22px; border-right: 2px solid var(--line); }
+.book .page:last-child { border-radius: 6px 22px 22px 6px; font-size: 38px; }
+.book.open b { color: #fff; background: var(--ink); border-radius: 14px; padding: 0 10px; margin-left: 4px; }
+.book.flip .page { background: linear-gradient(90deg, #fff, #e6e8f3); }
+.balls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 34px; }
+.balls i { font-style: normal; font-weight: 800; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .92); display: grid; place-items: center; }
+.balls i.big { background: var(--sun); }
+.balls i.w { background: var(--ink); color: #fff; }
+
+/* Word chain */
+.chain-letter { font-size: 88px; font-weight: 800; line-height: 1; text-align: center; }
+.track.time { margin: 10px 0 0; }
+.track.time i { left: 0; transition: none; }
+.track.time i.low { background: #d32f3f; }
+@media (max-height: 700px) { .chain-letter { font-size: 60px; } }
+
+/* Bowling */
+.lane { width: 100%; height: min(58vh, 520px); border-radius: 18px; display: block; touch-action: none; }
+.frames { display: grid; gap: 3px; width: 100%; }
+.frames div { background: rgb(0 0 0 / .2); color: #fff; border-radius: 8px; text-align: center; padding: 3px 0; min-width: 0; }
+.frames .now { background: #fff; color: var(--ink); }
+.frames span { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.frames b { font-size: 16px; font-weight: 800; }
