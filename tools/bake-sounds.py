@@ -93,6 +93,12 @@ save('pocket', mix((S(W + 'medium_002', 1.3), 1), (S(C + 'chip-lay-3', .8), .6, 
 sl = np.concatenate([S(C + 'card-slide-8', .9, .1, .4), S(C + 'card-slide-7', .9, .1, .4), S(C + 'card-slide-8', .85, .12, .4)]); save('slide', loop(even(band(np.tile(sl, 3), 500, 6500), .1), .3), .6)
 # --- ludo
 save('dice1', S(C + 'dice-throw-1', .92)); save('dice2', S(C + 'dice-throw-2', .9))
+# a piece is sent back to its yard: four jokes
+save('killed1', mix((S('093'), .9), (S('089', 1, 0, .9), .7, 1.75)))
+save('killed2', mix((S('087', 1.1, 0, 1), .8), (S('092', .8), .8, .3), (S('083', 1), .9, 1.15)))
+save('killed3', mix((fade(S(O + 'scream-1', 1.08), .7, 1.5), .75), (S('092', .7), .5, .35), (S('090', 1, 0, .9), .9, 1.35)))
+save('killed4', mix((S(O + 'bicycle_horn-1'), .85), (S(O + 'laugh-2', 1.05), .85, .75)))
+save('shake', S(C + 'dice-shake-1', 1.1, 0, .85, fade=.12))
 save('place', mix((S(W + 'light_001', 1.9), 1), (S(C + 'chip-lay-3', .95), .5)), .7)
 # --- battleship
 save('cannon', mix((S('sci-fi-sounds/lowFrequency_explosion_001', 1), 1), (S(O + 'gunshot-3', .55, 0, .8, fade=.5), .75), (S('035', .9), .5)))

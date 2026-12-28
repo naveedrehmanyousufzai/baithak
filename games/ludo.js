@@ -1,11 +1,11 @@
 'use strict';
 /**
  * The rules of Ludo, with no drawing.
- * A piece's place is a number: -1 in the yard, 0 to 50 around the board, 51 to 55 on its own coloured path, 56 home.
+ * A piece's place is a number: -1 in the yard, -2 on the square just before its start (when it has to go around again), 0 to 50 around the board, 51 to 55 on its own coloured path, 56 home.
  * Quarters of the board are numbered clockwise from the top left.
  */
 const Ludo = {
-  HOME: 56,
+  HOME: 56, BEFORE: -2,
   /** The 52 squares of the way around, as [column, row] on a board of 15 by 15. */
   TRACK: (() => {
     const out = [], run = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) out.push([x + dx * i, y + dy * i]); };
@@ -20,40 +20,66 @@ const Ludo = {
   seats: (count) => (count === 2 ? [3, 1] : [3, 0, 1, 2].slice(0, count)),
   /** Turn a square of the first quarter into the same square of another one. */
   spin([x, y], quarter) { for (let i = 0; i < quarter; i++) [x, y] = [14 - y, x]; return [x, y]; },
-  ring: (quarter, at) => (at + quarter * 13) % 52,
+  ring: (quarter, at) => ((at === -2 ? 51 : at) + quarter * 13) % 52,
+  onTrack: (at) => at === -2 || (at >= 0 && at <= 50),
   /** Where piece k stands, as [column, row]. */
   cell(quarter, at, k) {
-    if (at < 0) return this.spin([[1.5, 1.5], [3.5, 1.5], [1.5, 3.5], [3.5, 3.5]][k], quarter);
-    if (at <= 50) return this.TRACK[this.ring(quarter, at)];
+    if (at === -1) return this.spin([[1.5, 1.5], [3.5, 1.5], [1.5, 3.5], [3.5, 3.5]][k], quarter);
+    if (at === this.BEFORE || (at >= 0 && at <= 50)) return this.TRACK[this.ring(quarter, at)];
     if (at < 56) return this.spin([at - 50, 7], quarter);
     return this.spin([[5.95, 6.55], [5.95, 7.45], [6.5, 6.8], [6.5, 7.2]][k], quarter);
   },
 
-  create: (count, { teams = false, pieces = 4, out = 6 } = {}) => ({ count, teams: teams && count === 4, out, seats: Ludo.seats(count), at: Array.from({ length: count }, () => Array(pieces).fill(-1)) }),
+  create: (count, { teams = false, pieces = 4, out = 6 } = {}) => ({ count, teams: teams && count === 4, out, seats: Ludo.seats(count), kills: Array(count).fill(false), at: Array.from({ length: count }, () => Array(pieces).fill(-1)) }),
   done: (st, p) => st.at[p].every((a) => a === Ludo.HOME),
   friends: (st, a, b) => a === b || (st.teams && a % 2 === b % 2),
   /** Whose pieces this player moves: their own, or their partner's once their own are all home. */
   plays: (st, p) => (st.teams && Ludo.done(st, p) ? (p + 2) % 4 : p),
-  /** Which pieces of player p can use this roll. */
-  moves(st, p, roll) {
-    return st.at[p].flatMap((a, k) => ((a < 0 ? roll === 6 || (st.out === 1 && roll === 1) : a + roll <= this.HOME) ? [k] : []));
+  /** The way home opens for a player, and for their partner, once they have sent somebody back. */
+  open: (st, p) => st.kills[p] || (st.teams && st.kills[(p + 2) % 4]),
+  /** The places a piece steps through with this roll, or null if it cannot use it. */
+  path(st, p, from, roll) {
+    if (from === -1) return roll === 6 || (st.out === 1 && roll === 1) ? [0] : null;
+    const steps = [];
+    for (let a = from, i = 0; i < roll; i++) {
+      if (a === this.HOME) return null;
+      a = a === this.BEFORE ? 0 : a === 50 && !this.open(st, p) ? this.BEFORE : a + 1;
+      steps.push(a);
+    }
+    return steps;
   },
-  /** Move piece k. Changes st and returns { from, to, caught: [[player, piece]], home, again }. */
+  /** Which pieces of player p can use this roll. */
+  moves(st, p, roll) { return st.at[p].flatMap((a, k) => (this.path(st, p, a, roll) ? [k] : [])); },
+  /**
+   * Throw the dice for player p. Sixes come up more often than on a real dice, the same for everybody.
+   * dry: how many throws in a row this player has been stuck in the yard. again: this throw follows a six.
+   */
+  throwDice(st, p, dice, dry, again, random = Math.random) {
+    const stuck = st.at[p].every((a) => a === -1 || a === this.HOME);
+    const chance = again ? 1 / 6 : stuck ? (dice > 1 ? 0.3 : 0.4) : (dice > 1 ? 1 / 6 : 0.25);
+    return Array.from({ length: dice }, (_, i) => ((stuck && !again && dry >= 2 && i === 0) || random() < chance ? 6 : 1 + Math.floor(random() * 5)));
+  },
+  /** The different things player p can do with these numbers, as [number, piece]. Pieces on one square count once. */
+  options(st, p, numbers) {
+    return [...new Set(numbers)].flatMap((n) => { const seen = new Set(); return this.moves(st, p, n).filter((k) => !seen.has(st.at[p][k]) && seen.add(st.at[p][k])).map((k) => [n, k]); });
+  },
+  /** Move piece k. Changes st and returns { from, to, caught: [[player, piece]], home, extra }: extra earns another throw. */
   move(st, p, k, roll) {
-    const from = st.at[p][k], to = from < 0 ? 0 : from + roll, caught = [];
+    const from = st.at[p][k], to = this.path(st, p, from, roll).pop(), caught = [], shut = !this.open(st, p);
     st.at[p][k] = to;
-    if (to <= 50) {
+    if (this.onTrack(to)) {
       const here = this.ring(st.seats[p], to);
       if (!this.SAFE.has(here)) {
         for (let q = 0; q < st.count; q++) {
           if (this.friends(st, p, q)) continue;
-          const on = st.at[q].flatMap((a, i) => (a >= 0 && a <= 50 && this.ring(st.seats[q], a) === here ? [i] : []));
+          const on = st.at[q].flatMap((a, i) => (this.onTrack(a) && this.ring(st.seats[q], a) === here ? [i] : []));
           if (on.length === 1) { st.at[q][on[0]] = -1; caught.push([q, on[0]]); } // two together are safe
         }
       }
     }
+    if (caught.length) st.kills[p] = true;
     const home = to === this.HOME;
-    return { from, to, caught, home, again: roll === 6 || home || caught.length > 0 };
+    return { from, to, caught, home, opened: shut && caught.length > 0, extra: home || caught.length > 0 };
   },
   /** Players who have won, or null while the game goes on. */
   winners(st, p) {
@@ -79,8 +105,8 @@ function buildLudo(T) {
   const picture = document.createElement('canvas');
   picture.width = picture.height = N;
   const faceMap = S.texture(picture);
-  /** colours: one for each quarter of the board. */
-  const paint = (colours) => {
+  /** colours: one for each quarter of the board. locked: quarters whose way home is still shut. */
+  const paint = (colours, locked) => {
     const g = picture.getContext('2d'), L = Ludo, ink = '#2a1a12';
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(wood, 0, 0, N, N); g.scale(C, C);
     const box = ([x, y], fill) => { if (fill) { g.fillStyle = fill; g.fillRect(x, y, 1, 1); } g.strokeStyle = ink; g.lineWidth = 0.035; g.strokeRect(x, y, 1, 1); };
@@ -93,6 +119,12 @@ function buildLudo(T) {
       g.fillStyle = 'rgba(255,250,238,.95)'; g.beginPath(); g.roundRect(cx - 1.6, cy - 1.6, 4.2, 4.2, 0.7); g.fill(); g.stroke();
       for (let k = 0; k < 4; k++) { const [x, y] = L.cell(q, -1, k); g.beginPath(); g.arc(x + 0.5, y + 0.5, 0.62, 0, 7); g.fillStyle = hue; g.fill(); g.lineWidth = 0.05; g.stroke(); g.beginPath(); g.arc(x + 0.5, y + 0.5, 0.47, 0, 7); g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke(); g.strokeStyle = ink; }
       for (let i = 51; i < 56; i++) box(L.cell(q, i, 0), hue);
+      if (locked.includes(q)) { // a padlock on the first square of the way home
+        const [x, y] = L.cell(q, 51, 0);
+        g.strokeStyle = '#fff8e8'; g.lineWidth = 0.09; g.beginPath(); g.arc(x + 0.5, y + 0.43, 0.17, Math.PI, 0); g.lineTo(x + 0.67, y + 0.55); g.moveTo(x + 0.33, y + 0.43); g.lineTo(x + 0.33, y + 0.55); g.stroke();
+        g.fillStyle = '#ffd257'; g.strokeStyle = ink; g.lineWidth = 0.03; g.beginPath(); g.roundRect(x + 0.22, y + 0.48, 0.56, 0.38, 0.07); g.fill(); g.stroke();
+        g.fillStyle = ink; g.beginPath(); g.arc(x + 0.5, y + 0.67, 0.07, 0, 7); g.fill();
+      }
       box(L.cell(q, 0, 0), hue); star(L.cell(q, 0, 0), 0.34, '#fff8e8'); star(L.cell(q, 8, 0), 0.36, hue);
       const a = [[6, 6], [6, 9]].map(([x, y]) => { for (let i = 0; i < q; i++) [x, y] = [15 - y, x]; return [x, y]; });
       g.beginPath(); g.moveTo(7.5, 7.5); g.lineTo(...a[0]); g.lineTo(...a[1]); g.closePath(); g.fillStyle = hue; g.fill(); g.strokeStyle = ink; g.lineWidth = 0.05; g.stroke();
@@ -136,13 +168,15 @@ function buildLudo(T) {
       normalMap: S.texture(S.bumps(256, 256, (x, y) => { const d = dot(x, y); return d < 1 ? -Math.sqrt(1 - d * d) * 6 : 0; }, 0.9), false), roughness: 0.26, clearcoat: 0.9, clearcoatRoughness: 0.08,
     });
   });
-  const dice = add(cube, sides), spot = new T.Vector3(0, D / 2 - 0.4, 11);
+  const dice = Array.from({ length: 6 }, () => { const m = add(cube, sides); m.visible = false; return m; }), spot = new T.Vector3(0, D / 2 - 0.4, 11);
   const V = (x, y, z) => new T.Vector3(x, y, z), up = V(0, 1, 0), NORMALS = [V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0), V(0, -1, 0), V(0, 0, 1), V(0, 0, -1)];
   const show = NORMALS.map((n, i) => [FACES[i], n.y < -0.5 ? new T.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI) : new T.Quaternion().setFromUnitVectors(n, up)]);
   /** How the dice lies when it shows a number. */
   const lie = (value, turn, out) => out.setFromAxisAngle(up, turn).multiply(show.find((f) => f[0] === value)[1]);
   const mat = add(new T.CircleGeometry(1.9, 56).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#d32f3f', roughness: 0.9 }), 0, -0.385, 11); mat.castShadow = false;
   const matRing = add(new T.TorusGeometry(1.9, 0.07, 10, 64).rotateX(Math.PI / 2), gold, 0, -0.37, 11);
+
+  const ring = new T.Mesh(new T.RingGeometry(1.02, 1.2, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); ring.visible = false; scene.add(ring);
 
   /* The hand that moves the pieces. grip: the point between thumb and finger. */
   const SIZE = 13.5, hand = B.hand(T, 1, SIZE), arm = B.arm(T, '#d32f3f', 0.72, SIZE, 3.05), grip = V(), tip = V();
@@ -169,7 +203,7 @@ function buildLudo(T) {
   scene.add(key, key.target, cool);
   scene.environmentIntensity = 0.62;
   const look = V(0, 0, 1.4), eye = V(0, 3.4, 1).normalize(), E = 8.25;
-  return { kind: 'pub', scene, camera, paint, pieces, halo, dice, spot, lie, mat, matRing, hand, arm, hold, TALL, resize: () => S.fit(camera, look, eye, [[-E, 0.4, -E], [E, 0.4, -E], [-E, 0.4, E], [E, 0.4, E], [0, 0, 13.1]], 0.985) };
+  return { kind: 'pub', scene, camera, paint, pieces, halo, dice, ring, spot, D, lie, mat, matRing, hand, arm, hold, TALL, resize: () => S.fit(camera, look, eye, [[-E, 0.4, -E], [E, 0.4, -E], [-E, 0.4, E], [E, 0.4, E], [0, 0, 13.1]], 0.985) };
 }
 
 App.register({
@@ -177,14 +211,17 @@ App.register({
   icon: '<svg viewBox="0 0 76 76"><rect x="3" y="3" width="70" height="70" rx="8" fill="#fff" stroke="#22265c" stroke-width="4"/><path d="M5 5h26v26H5z" fill="#2360cf"/><path d="M45 5h26v26H45z" fill="#0f7f55"/><path d="M5 45h26v26H5z" fill="#d32f3f"/><path d="M45 45h26v26H45z" fill="#8238bd"/><g fill="#fff"><circle cx="18" cy="18" r="8"/><circle cx="58" cy="18" r="8"/><circle cx="18" cy="58" r="8"/><circle cx="58" cy="58" r="8"/></g><path d="M31 31h14v14H31zM31 31l14 14M45 31L31 45" fill="none" stroke="#22265c" stroke-width="3"/></svg>',
   rules: [
     'Tap to roll the dice. Then tap the piece you want to move.',
-    'A 6 brings a piece out of its yard and lets you roll again. Three sixes in a row end your turn.',
+    'A 6 brings a piece out of its yard. After a 6 you roll again first, and then move with all your numbers.',
+    'With one dice, three sixes in a row end your turn. With two, you can roll up to three times.',
     'Land on another player\'s piece to send it back to its yard, and roll again.',
+    'Your way home stays locked until you have sent back at least one piece. Until then, your pieces go around the board again.',
     'Pieces on a star are safe. Two pieces of one colour on the same square are safe too.',
     'Bring all your pieces home with the exact number to win.',
-    'In teams, partners sit opposite and cannot send each other back. When your pieces are home, you move your partner\'s. Both must finish.',
+    'In teams, partners sit opposite and cannot send each other back. One capture opens the way for both. When your pieces are home, you move your partner\'s. Both must finish.',
   ],
   options: [
     { key: 'teams', label: 'Play as', def: false, only: 4, choices: [[false, 'Four players'], [true, 'Teams of 2']] },
+    { key: 'dice', label: 'Dice', def: 1, choices: [[1, '1 dice'], [2, '2 dice']] },
     { key: 'pieces', label: 'Pieces for each player', def: 4, choices: [[2, '2, shorter'], [4, '4']] },
     { key: 'out', label: 'To come out, roll', def: 6, choices: [[6, 'Only 6'], [1, '1 or 6']] },
   ],
@@ -192,15 +229,22 @@ App.register({
 });
 
 function playLudo(ctx, T, view) {
-  const L = Ludo, st = L.create(ctx.count, ctx.opts), seats = st.seats, K = st.at[0].length;
-  let turn = ctx.round % ctx.count, mode = 'roll', roll = 0, sixes = 0, clock = 0, who = turn, can = [];
-  let toss = null, act = null, lieAngle = 0.3, forced = null;
+  const L = Ludo, st = L.create(ctx.count, ctx.opts), seats = st.seats, K = st.at[0].length, DICE = ctx.opts.dice || 1;
+  let turn = ctx.round % ctx.count, mode = 'roll', roll = 0, throws = 0, extra = false, news = '', clock = 0, who = turn, can = [];
+  let toss = null, act = null, forced = null, chosen = null;
+  const dry = Array(ctx.count).fill(0); // throws in a row spent stuck in the yard
+  // The dice on the table: { n, turn, on (on the mat), used, x, size }. A turn can gather several before it moves.
+  const big = DICE > 1 ? 0.8 : 1;
+  let table = Array.from({ length: DICE }, (_, i) => ({ n: 6 - i, turn: 0.3 - i * 0.5, on: i, used: false, x: 0, size: big })), keepSide = 1;
+  const slot = (d) => (d.on >= 0 ? (DICE > 1 ? d.on * 1.5 - 0.75 : 0) : keepSide * (2.95 + table.filter((e) => e.on < 0).indexOf(d) * 1.25));
+  table.forEach((d) => { d.x = slot(d); });
   let held = []; // caught pieces that still have to be hit
   const flying = []; // and those on their way back
   // Quarters nobody sits at get the colours that are left.
   const spare = COLORS.map((c) => c.hex).slice(ctx.count), hues = [0, 1, 2, 3].map((q) => { const p = seats.indexOf(q); return p < 0 ? spare.shift() : ctx.players[p].hex; });
-  view.paint(hues);
-  Sfx.room('pub', ['dice', 'place', 'pocket', 'slide', 'clap']);
+  const paint = () => view.paint(hues, ctx.players.filter((p) => !L.open(st, p.i)).map((p) => seats[p.i]));
+  paint();
+  Sfx.room('pub', ['dice', 'shake', 'place', 'killed', 'clap']);
   const el = Stage3D.open(ctx, view, 'Ludo board', 'ludo');
   ctx.stage.append(el);
 
@@ -211,7 +255,7 @@ function playLudo(ctx, T, view) {
   function places() {
     const groups = new Map();
     for (let p = 0; p < ctx.count; p++) for (let k = 0; k < K; k++) {
-      const at = st.at[p][k], c = L.cell(seats[p], at, k), key = at >= 0 && at < L.HOME ? c.join() : `${p}:${k}`;
+      const at = st.at[p][k], c = L.cell(seats[p], at, k), key = at !== -1 && at < L.HOME ? c.join() : `${p}:${k}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push([p * 4 + k, c]);
     }
@@ -235,19 +279,36 @@ function playLudo(ctx, T, view) {
     let busy = mode === 'pick' || mode === 'roll';
     const ease = (r) => 1 - Math.exp(-dt * r);
 
-    /* Dice: thrown in from the player's side, bounces, and settles on its number */
+    /* Dice: shaken at the player's side, thrown in, and they bounce and settle on their numbers */
+    const SHAKE = 0.6, FLY = 0.9;
     if (toss) {
       busy = true;
-      toss.t += dt;
-      const f = Math.min(1, toss.t / 0.95), left = (1 - f) ** 2;
-      view.dice.position.set(view.spot.x + toss.dx * left * 6.5, view.spot.y + Math.abs(Math.cos(f * f * 0.4 * Math.PI + f * Math.PI * 2.1)) * 3.1 * left, view.spot.z + 1.4 * left);
-      view.dice.quaternion.copy(q.setFromAxisAngle(toss.axis, left * 15)).multiply(view.lie(roll, lieAngle, end));
-      if (f === 1) { toss = null; ctx.later(rolled, 160); }
-    } else {
-      view.dice.position.copy(view.spot);
-      if (mode === 'roll') { view.dice.position.y += Math.max(0, Math.sin(clock * 4.2)) * 0.22; }
-      view.dice.quaternion.copy(view.lie(roll || 6, lieAngle, end));
+      const before = toss.t; toss.t += dt;
+      if (before < SHAKE && toss.t >= SHAKE) Sfx.play('dice', 0.85, { pan: toss.dx * 0.3 });
     }
+    view.dice.forEach((m, i) => {
+      const d = table[i];
+      m.visible = !!d && !(d.used && d.on < 0);
+      if (!m.visible) return;
+      const flying = toss && d.on >= 0, home = slot(d), size = d.on < 0 ? 0.7 : d.used ? big * 0.7 : big;
+      d.x += (home - d.x) * ease(10); d.size += (size - d.size) * ease(10);
+      if (Math.abs(home - d.x) > 0.01 || Math.abs(size - d.size) > 0.01) busy = true;
+      m.scale.setScalar(d.size);
+      const low = view.spot.y + (d.size - 1) * view.D / 2;
+      view.lie(d.n, d.turn, end);
+      if (flying) {
+        const lift = smooth(toss.t / 0.16), f = Math.max(0, Math.min(1, (toss.t - SHAKE - d.on * 0.05) / FLY)), left = (1 - f) ** 2 * lift;
+        m.position.set(home + toss.dx * left * 5.6, low + Math.abs(Math.cos(f * f * 0.4 * Math.PI + f * Math.PI * 2.1)) * 3.1 * left, view.spot.z + 1.2 * left);
+        if (toss.t < SHAKE) { const w = toss.t * 46 + d.on * 2; m.position.x += Math.sin(w) * 0.3 * lift; m.position.y += Math.sin(w * 1.27 + 1) * 0.4 * lift; m.position.z += Math.cos(w * 0.83) * 0.2 * lift; }
+        m.quaternion.copy(q.setFromAxisAngle(d.axis, left * 15 + (toss.t < SHAKE ? Math.sin(toss.t * 38 + d.on) * 0.8 * lift : 0))).multiply(end);
+      } else {
+        const hop = (mode === 'roll' && d.on >= 0) || (mode === 'pick' && d === chosen && manyDice) ? Math.max(0, Math.sin(clock * 4.2 - Math.max(0, d.on) * 0.5)) * 0.22 : 0;
+        m.position.set(d.x, low + hop, view.spot.z); m.quaternion.copy(end);
+      }
+    });
+    if (toss && toss.t >= SHAKE + FLY + 0.05) { toss = null; ctx.later(rolled, 160); }
+    view.ring.visible = mode === 'pick' && manyDice;
+    if (view.ring.visible) { view.ring.position.set(chosen.x, view.spot.y - view.D / 2 + 0.035, view.spot.z); view.ring.scale.setScalar(chosen.size); }
 
     /* The hand comes in, lifts the piece and walks it square by square */
     if (act) {
@@ -269,8 +330,8 @@ function playLudo(ctx, T, view) {
     /* Caught pieces fly back to their yard */
     for (let i = flying.length - 1; i >= 0; i--) {
       const f = flying[i]; busy = true;
-      f.t = Math.min(1, f.t + dt / 0.6);
-      f.m.position.lerpVectors(f.from, f.to, smooth(f.t)); f.m.position.y = Math.sin(f.t * Math.PI) * 3; f.m.rotation.z = Math.sin(f.t * Math.PI) * 1.2;
+      f.t = Math.min(1, f.t + dt / 0.95);
+      f.m.position.lerpVectors(f.from, f.to, smooth(f.t)); f.m.position.y = Math.sin(f.t * Math.PI) * 4.5; f.m.rotation.z = smooth(f.t) * Math.PI * 4;
       if (f.t === 1) { f.m.rotation.z = 0; flying.splice(i, 1); Sfx.play('place', 0.6); }
     }
 
@@ -293,39 +354,64 @@ function playLudo(ctx, T, view) {
     if (mode === 'roll') return throwDice();
     if (mode !== 'pick') return;
     const b = el.getBoundingClientRect();
+    const d = table.find((e2, i) => !e2.used && Math.hypot(...screen(view.dice[i]).map((n, a) => n - [e.clientX, e.clientY][a])) < b.width / 14);
+    if (d) { if (choices().some(([n]) => n === d.n)) { choose(d); Sound.tap(); } return; }
     let best = null, gap = Math.max(34, b.width / 12);
     for (const k of can) { const [x, y] = screen(model(who, k)); const d = Math.hypot(e.clientX - x, e.clientY - y); if (d < gap) { gap = d; best = k; } }
     if (best !== null) go(best);
   });
   const screen = (m) => { const b = el.getBoundingClientRect(); v.copy(m.position).setY(0.45).project(view.camera); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; };
 
+  let manyDice = false; // more than one number to choose from
+  const left = () => table.filter((d) => !d.used);
+  const choices = () => L.options(st, L.plays(st, turn), left().map((d) => d.n));
+  const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0]}`);
+
   function throwDice() {
     mode = 'wait';
-    roll = forced || 1 + rand(6); forced = null;
-    lieAngle = (Math.random() - 0.5) * 1.1;
-    const s2 = sideOf(turn)[0];
-    toss = { t: 0, dx: s2, axis: new T.Vector3(Math.random() - 0.5, 0.35, s2).normalize() };
+    if (!throws) table = [];
+    const dx = sideOf(turn)[0], nums = [].concat(forced || L.throwDice(st, L.plays(st, turn), DICE, dry[turn], throws > 0));
+    while (nums.length < DICE) nums.push(1);
+    forced = null; keepSide = -dx; throws++;
+    table.forEach((d) => { d.on = -1; });
+    nums.forEach((n, on) => { const d = { n, on, turn: (Math.random() - 0.5) * 1.1, used: false, size: big, axis: new T.Vector3(Math.random() - 0.5, 0.35, dx).normalize() }; table.push(d); d.x = slot(d); });
+    toss = { t: 0, dx };
     ctx.status('');
-    Sfx.play('dice', 0.85, { pan: s2 * 0.3 });
+    Sfx.play('shake', 0.9, { pan: dx * 0.3 });
     view.wake();
   }
   function rolled() {
-    sixes = roll === 6 ? sixes + 1 : 0;
-    if (sixes === 3) { ctx.status('Three sixes! Turn over'); return ctx.later(nextTurn, 1100); }
     who = L.plays(st, turn);
-    can = L.moves(st, who, roll);
-    if (!can.length) { ctx.status(`${roll}. No move`); return ctx.later(roll === 6 ? again : nextTurn, 850); }
-    // One choice, or pieces that stand on the same square: nothing to ask.
-    if (new Set(can.map((k) => st.at[who][k])).size === 1) return go(can[0]);
-    mode = 'pick';
-    ctx.status(who === turn ? `${roll}. Tap a piece to move` : `${roll}. Move a piece for ${ctx.players[who].name}`);
+    const six = table.some((d) => d.on >= 0 && d.n === 6);
+    dry[turn] = !six && st.at[who].every((a) => a === -1 || a === L.HOME) ? dry[turn] + 1 : 0;
+    // After a six the next roll comes first. The moves wait for it.
+    if (six && throws < 3) return ready('Six! Roll again');
+    if (six && DICE === 1) { ctx.status('Three sixes! Turn over'); return ctx.later(nextTurn, 1100); }
+    use();
+  }
+  /** Move with the numbers that are left. */
+  function use() {
+    who = L.plays(st, turn);
+    const open = choices(), nums = left().map((d) => d.n);
+    if (!open.length) {
+      if (nums.length) ctx.status(`${news}${list(nums)}. No move`);
+      return ctx.later(() => { if (extra) fresh(`${news}Roll again`); else nextTurn(); }, nums.length ? 850 : news ? 500 : 200);
+    }
+    news = '';
+    manyDice = new Set(open.map(([n]) => n)).size > 1;
+    const best = Math.max(...open.map(([n]) => n));
+    choose(left().find((d) => d.n === best));
+    if (open.length === 1) go(open[0][1]);
+  }
+  function choose(d) {
+    chosen = d; roll = d.n; can = L.moves(st, who, roll); mode = 'pick';
+    const whose = who === turn ? 'a piece' : `a piece of ${ctx.players[who].name}`;
+    ctx.status(manyDice ? `Moving ${roll}. Tap ${whose}, or another dice` : `${roll}. Tap ${whose} to move`);
     view.wake();
   }
   function go(k) {
-    mode = 'wait'; can = [];
-    const piece = model(who, k), res = L.move(st, who, k, roll), seat = seats[who];
-    const way = [null];
-    for (let a = res.from < 0 ? 0 : res.from + 1; a <= res.to; a++) way.push(L.cell(seat, a, k));
+    mode = 'wait'; can = []; chosen.used = true;
+    const piece = model(who, k), way = [null, ...L.path(st, who, st.at[who][k], roll).map((a) => L.cell(seats[who], a, k))], res = L.move(st, who, k, roll);
     side = sideOf(turn);
     view.arm.paint(Body3D.sleeve(ctx.players[turn].hex, 0.72));
     const start = piece.position.clone(); start.y = 0;
@@ -347,12 +433,17 @@ function playLudo(ctx, T, view) {
       ctx.finish({ winners: team, note: team.length > 1 ? 'Both partners brought all their pieces home.' : `All ${K} pieces are home.`, delay: 1300 });
       return;
     }
-    let text = '';
-    if (res.caught.length) { Sfx.play('pocket', 0.8); text = `${ctx.players[res.caught[0][0]].name} goes back! Roll again`; } else if (res.home) { Sfx.play('clap', 0.5, { vary: 0 }); text = 'Home! Roll again'; } else if (roll === 6) text = 'Six! Roll again';
-    if (res.again) { ctx.later(() => again(text), res.caught.length ? 650 : 250); } else ctx.later(nextTurn, 350);
+    if (res.caught.length) { Sfx.play('killed', 1, { vary: 0.03 }); news = `${ctx.players[res.caught[0][0]].name} goes back! `; if (res.opened) { news += 'Your way home is open. '; paint(); } } else if (res.home) { Sfx.play('clap', 0.5, { vary: 0 }); news = 'Home! '; }
+    extra ||= res.extra;
+    ctx.later(use, res.caught.length ? 1000 : 200);
   }
-  function again(text) { ready(text || 'Six! Roll again'); }
-  function nextTurn() { turn = (turn + 1) % ctx.count; sixes = 0; ready(); }
+  function nextTurn() { turn = (turn + 1) % ctx.count; fresh(); }
+  /** Start again with an empty table. The last dice stay on the mat until they are thrown. */
+  function fresh(text) {
+    throws = 0; extra = false; news = '';
+    table = table.filter((d) => d.on >= 0); table.forEach((d) => { d.used = false; });
+    ready(text);
+  }
   function ready(text) {
     mode = 'roll'; who = L.plays(st, turn);
     view.mat.material.color.set(ctx.players[turn].hex);
@@ -364,5 +455,5 @@ function playLudo(ctx, T, view) {
   showScores();
   ready();
   // Used by the automatic tests only.
-  ctx.match.debug = { st, get mode() { return mode; }, get turn() { return turn; }, get who() { return who; }, get can() { return can; }, set next(n) { forced = n; }, screen: (p, k) => screen(model(p, k)), refresh() { places(); showScores(); } };
+  ctx.match.debug = { st, get mode() { return mode; }, get turn() { return turn; }, get who() { return who; }, get can() { return can; }, get dice() { return left().map((d) => d.n); }, set next(n) { forced = n; }, die: (n) => screen(view.dice[table.findIndex((d) => !d.used && d.n === n)]), screen: (p, k) => screen(model(p, k)), refresh() { places(); showScores(); paint(); } };
 }

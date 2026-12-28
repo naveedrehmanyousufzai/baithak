@@ -4,6 +4,12 @@
 034-explosion.wav
 035-explosion.wav
 056-click.wav
+083-laugh-track.wav
+087-boing.wav
+089-boing.wav
+090-boing.wav
+092-slide-whistle.wav
+093-slide-whistle.wav
 133-servo.wav
 158-knock.wav
 159-knock.wav
@@ -13,6 +19,7 @@ sounds/casino-audio/chip-lay-3.mp3
 sounds/casino-audio/chips-collide-1.mp3
 sounds/casino-audio/chips-collide-2.mp3
 sounds/casino-audio/chips-collide-3.mp3
+sounds/casino-audio/dice-shake-1.mp3
 sounds/casino-audio/dice-throw-1.mp3
 sounds/casino-audio/dice-throw-2.mp3
 sounds/casino-audio/die-throw-1.mp3
@@ -62,6 +69,7 @@ sounds/music-jingles/jingles_STEEL16.mp3
 sounds/opengameart/airplane-1.mp3
 sounds/opengameart/applause-1.mp3
 sounds/opengameart/arrow-1.mp3
+sounds/opengameart/bicycle_horn-1.mp3
 sounds/opengameart/bubbles-1.mp3
 sounds/opengameart/car_crash-1.mp3
 sounds/opengameart/clang-1.mp3
@@ -71,11 +79,13 @@ sounds/opengameart/crowd-1.mp3
 sounds/opengameart/drum-1.mp3
 sounds/opengameart/ground_slam-4.mp3
 sounds/opengameart/gunshot-3.mp3
+sounds/opengameart/laugh-2.mp3
 sounds/opengameart/leaves-1.mp3
 sounds/opengameart/ocean_wave-1.mp3
 sounds/opengameart/ocean_wave-2.mp3
 sounds/opengameart/ocean_wave-3.mp3
 sounds/opengameart/ocean_wave-4.mp3
+sounds/opengameart/scream-1.mp3
 sounds/opengameart/seagull-5.mp3
 sounds/opengameart/splash-1.mp3
 sounds/opengameart/splash-2.mp3
